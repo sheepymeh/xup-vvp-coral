@@ -236,8 +236,9 @@ links the upstream CoralNPU CRT and generates a linker script from the memory ma
 The linker reserves a stack in DTCM (default 2 KiB) and maps external
 data sections into the configured external window.
 
-The loader stores file-backed segments in a binary payload and clears BSS in
-bounded chunks, verifying each transfer by readback.
+The loader stores file-backed segments in a binary payload and clears external
+BSS in bounded chunks, verifying each transfer by readback. CRT clears TCM BSS at
+startup, heap and stack are not cleared.
 
 Add the application source and target to `firmware/`. For example:
 

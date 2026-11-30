@@ -117,18 +117,29 @@ def read_image(data: bytes, memory_map: MemoryMap) -> ElfImage:
     return image
 
 
+def load_size(segment: ElfSegment) -> int:
+    """Bytes the host writes, zero-filling past file-backed data"""
+    # crt0 clears TCM .bss only
+    if segment["region"] in {"itcm", "dtcm"}:
+        return segment["file_size"]
+    return segment["memory_size"]
+
+
 def write_load_plan(image: ElfImage, directory: str | Path) -> Path:
     """Keep binary payload separate from the small Tcl segment manifest"""
     directory = Path(directory)
     segments: list[dict[str, int | str]] = []
     with (directory / "segments.bin").open("wb") as payload:
         for segment in image["segments"]:
+            memory_size = load_size(segment)
+            if not memory_size:
+                continue
             segments.append(
                 {
                     "address": segment["address"],
                     "file_offset": payload.tell(),
                     "file_size": segment["file_size"],
-                    "memory_size": segment["memory_size"],
+                    "memory_size": memory_size,
                     "region": segment["region"],
                 }
             )
