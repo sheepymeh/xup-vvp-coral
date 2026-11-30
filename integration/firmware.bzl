@@ -25,7 +25,7 @@ def _linker_impl(ctx):
 _linker_script = rule(
     implementation = _linker_impl,
     attrs = {
-        "memory_map": attr.label(default = "//config:memory_map.yaml", allow_single_file = True),
+        "memory_map": attr.label(default = "//:memory_map", allow_single_file = True),
         "template": attr.label(default = "@coralnpu_hw//toolchain:coralnpu_tcm.ld.tpl", allow_single_file = True),
         "stack_size_bytes": attr.int(default = 2048),
         "generator": attr.label(default = "//tools:generate_memory_map", executable = True, cfg = "exec"),

@@ -39,6 +39,14 @@ filesets:
       - sources/tcl/setup/pcie_host.tcl
       - sources/constraints/pcie.xdc: {file_type: xdc}
     file_type: user
+  dimm:
+    files:
+      - sources/config/dimm_mig.tcl
+      - sources/tcl/setup/extmem_backends/dram.tcl
+      - sources/rtl/ddr4_ready_sync.v: {file_type: verilogSource}
+      - sources/constraints/dimm.xdc: {file_type: xdc}
+      - sources/constraints/dimm_timing.xdc: {file_type: xdc}
+    file_type: user
   setup:
     files: [sources/tcl/setup_project.tcl]
     file_type: tclSource
@@ -55,6 +63,9 @@ parameters:
   XUP_PCIE:
     datatype: bool
     paramtype: vlogdefine
+  XUP_DIMM:
+    datatype: bool
+    paramtype: vlogdefine
 
 targets:
   default: &default
@@ -63,12 +74,14 @@ targets:
       - constraints
       - data
       - pcie ? (pcie)
+      - dimm ? (dimm)
       # Register RTL/headers before creating module references
       - setup
     parameters:
       - ClockFrequencyMhz
       - pcie ? (PcieLanes)
       - pcie ? (XUP_PCIE=true)
+      - dimm ? (XUP_DIMM=true)
   synth:
     <<: *default
     flow: vivado

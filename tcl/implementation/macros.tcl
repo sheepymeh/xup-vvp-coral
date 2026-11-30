@@ -2,7 +2,7 @@
 namespace eval xup_implementation {}
 
 proc xup_implementation::configure_implementation {} {
-    global root_dir XUP_VME_ENABLED XUP_BUILD_PROFILE
+    global root_dir XUP_VME_ENABLED XUP_RVV_ENABLED XUP_EXT_MEM XUP_BUILD_PROFILE
 
     if {$XUP_BUILD_PROFILE eq "debug"} {
         set_property STRATEGY Flow_Quick [get_runs {impl_1}]
@@ -15,6 +15,9 @@ proc xup_implementation::configure_implementation {} {
         set_property STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE MoreGlobalIterations [get_runs {impl_1}]
         set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.IS_ENABLED true [get_runs {impl_1}]
         set_property STEPS.POST_ROUTE_PHYS_OPT_DESIGN.ARGS.DIRECTIVE Explore [get_runs {impl_1}]
+    } elseif {$XUP_RVV_ENABLED && $XUP_EXT_MEM eq "dram"} {
+        # LSU  beside MIG pblock caused CLB pin overlap using default router
+        set_property STEPS.ROUTE_DESIGN.ARGS.DIRECTIVE AlternateCLBRouting [get_runs {impl_1}]
     }
 
     # Apply options/hooks after strategy setup, which resets run properties
@@ -24,8 +27,9 @@ proc xup_implementation::configure_implementation {} {
     foreach {property script} {
         STEPS.OPT_DESIGN.TCL.PRE implementation/finalize_synth.tcl
         STEPS.OPT_DESIGN.TCL.POST implementation/apply_incremental.tcl
+        STEPS.PLACE_DESIGN.TCL.PRE implementation/prepare_placement.tcl
         STEPS.ROUTE_DESIGN.TCL.PRE implementation/optimize_pcie_reset.tcl
-        STEPS.ROUTE_DESIGN.TCL.POST implementation/check_route.tcl
+        STEPS.ROUTE_DESIGN.TCL.POST implementation/finish_route.tcl
         STEPS.WRITE_BITSTREAM.TCL.PRE implementation/check_bitstream.tcl
         STEPS.WRITE_BITSTREAM.TCL.POST implementation/capture_release.tcl
     } {
@@ -77,6 +81,37 @@ proc xup_implementation::apply_incremental {} {
     read_checkpoint -incremental -auto_incremental -directive RuntimeOptimized $checkpoint
     set ::XUP_INCREMENTAL_LOADED 1
     report_incremental_reuse -quiet -file [file join $report_dir incremental_initial.rpt]
+}
+
+proc xup_implementation::prepare_placement {} {
+    global XUP_EXT_MEM XUP_RVV_ENABLED
+
+    # Vector cores otherwise crowd the PHY, RVV failed bitslice skew checks without it
+    if {$XUP_EXT_MEM ne "dram" || !$XUP_RVV_ENABLED} {
+        return
+    }
+
+    # Keep MIG in DIMM1 (banks 61-63) clock regions X4Y1-X4Y3, coupled with constraints/dimm.xdc
+    set region [create_pblock pblock_dimm_mig]
+    resize_pblock $region -add {
+        SLICE_X117Y60:SLICE_X145Y239
+        RAMB18_X8Y24:RAMB18_X9Y95
+        RAMB36_X8Y12:RAMB36_X9Y47
+        DSP48E2_X16Y24:DSP48E2_X19Y95
+    }
+    add_cells_to_pblock $region [get_cells {fabric/core_bd_i/extmem_mig}]
+    # No EXCLUDE_PLACEMENT, splitting RVV LSU around region failed routing
+    set_property -dict {IS_SOFT false EXCLUDE_PLACEMENT false CONTAIN_ROUTING false} $region
+
+    # Routable placements kept LSU in SLR1 X1-X4, drifting toward XDMA (X6Y7) left 20K conflicts.
+    # LSU alone fills 95% of X0-X3 CLBs, so allow X4 too
+    set lsu [get_cells -quiet {fabric/core_bd_i/core/inst/core/core/score/lsu}]
+    if {[llength $lsu]} {
+        set region [create_pblock pblock_rvv_lsu]
+        resize_pblock $region -add {CLOCKREGION_X0Y4:CLOCKREGION_X4Y7}
+        add_cells_to_pblock $region $lsu
+        set_property IS_SOFT true $region
+    }
 }
 
 proc xup_implementation::optimize_pcie_reset {} {
@@ -148,6 +183,27 @@ proc xup_implementation::timing_metrics {report_path} {
     return {}
 }
 
+proc xup_implementation::finish_route {} {
+    repair_xiphy_skew
+    check_route
+}
+
+proc xup_implementation::repair_xiphy_skew {} {
+    # Router sometimes misses MIG XIPHY D pin min skew, fix using delay-driven reroute of pin pair
+    set pins {}
+    foreach line [split [report_pulse_width -all_violators -return_string] \n] {
+        if {[regexp {^Min Skew\s+\S+\s+\S+/(D\[\d+\])\s+\S+/(D\[\d+\])\s+\S+\s+\S+\s+-\S+\s+\S+\s+(\S+)/D\[\d+\]$} $line -> pin reference cell]} {
+            lappend pins $cell/$pin $cell/$reference
+        }
+    }
+    if {[llength $pins]} {
+        set nets [get_nets -of_objects [get_pins $pins]]
+        puts "XUP_XIPHY_SKEW rerouting [llength $nets] nets"
+        route_design -unroute -nets $nets
+        route_design -nets $nets -delay
+    }
+}
+
 proc xup_implementation::check_route {} {
     # Check routing completeness
     set route [report_route_status -return_string]
@@ -187,6 +243,8 @@ proc xup_implementation::write_reports {} {
 
 proc xup_implementation::check_bitstream {} {
     global report_dir
+
+    set_property BITSTREAM.GENERAL.COMPRESS TRUE [current_design]
 
     # Recheck timing after post-route optimization
     check_route

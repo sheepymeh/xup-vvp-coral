@@ -26,7 +26,24 @@ set report_dir [file join $xup_work_dir reports]
 
 # External memory banks
 source [file join $root_dir tcl setup extmem_backend.tcl]
-set XUP_EXTMEM_BANKS [extmem_backend::onchip::split_aligned_banks $XUP_EXTERNAL_BASE \
-    $XUP_EXT_MEM $XUP_EXTERNAL_SIZE]
+switch -- $XUP_EXT_MEM {
+    bram - uram {
+        set XUP_EXTMEM_BANKS [extmem_backend::onchip::split_aligned_banks $XUP_EXTERNAL_BASE \
+            $XUP_EXT_MEM $XUP_EXTERNAL_SIZE]
+    }
+    dram {
+        source [file join $root_dir tcl setup extmem_backends dram.tcl]
+        source [file join $root_dir config dimm_mig.tcl]
+        set XUP_EXTMEM_BANKS [list [dict create \
+            kind dram \
+            prefix extmem \
+            base $XUP_EXTERNAL_BASE \
+            size $XUP_EXTERNAL_SIZE \
+        ]]
+    }
+    default {
+        error "Unknown memory backend: $XUP_EXT_MEM"
+    }
+}
 
 file mkdir $release_dir $report_dir

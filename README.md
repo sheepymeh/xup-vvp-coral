@@ -30,6 +30,9 @@ SmartConnect connects the core, DMA, JTAG, and XDMA to external memory.
 The JTAG host can also access status registers and the core's AXI slave.
 All memory addresses are global.
 
+The DDR4 MIG has its own UI clock domain, bridged to the fabric using an
+AXI clock converter.
+
 ### AXI widths and address limits
 
 The core external AXI master is 128-bit data, 32-bit byte address, with six-bit transaction IDs.
@@ -74,18 +77,19 @@ Available build settings are
 | --- | --- | --- |
 | `--//:core` | `scalar`, `rvv`, `vme` | `rvv` |
 | `--//:pcie` | `none`, `gen2x4`, `gen3x16` | `gen2x4` |
-| `--//:ext_mem` | `bram`, `uram` | `bram` |
+| `--//:ext_mem` | `bram`, `uram`, `dram` | `bram` |
 | `--//:profile` | `debug`, `release` | `release` |
 | `--//:incremental` | `true`, `false` | `true` |
 
-Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug`, and `release`.
+Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug`,
+`release`, and `dram`.
 
 <details>
 <summary><strong>Build stages</strong></summary>
 
 | Target | Result |
 | --- | --- |
-| `//:memory_map` | Generate memory map Tcl and SystemVerilog constants |
+| `//:generated_memory_map` | Generate memory map Tcl and SystemVerilog constants |
 | `//:build_elab` | Create the project and elaborate RTL/block design |
 | `//:build_synth` | Synthesize and expose synthesis checkpoint |
 | `//:build_bitstream` | From synthesized checkpoint, implement design, run build checks, and produce bitstream |
@@ -119,9 +123,10 @@ RVV and VME use VLEN 128
 
 ## Memory map
 
-[`config/memory_map.yaml`](config/memory_map.yaml) generates
+[`config/memory_maps/onchip.yaml`](config/memory_maps/onchip.yaml) generates
 address constants used by RTL, Tcl, and the generated firmware linker script.
-The defaults are:
+`--//:ext_mem=dram` selects [`config/memory_maps/dram.yaml`](config/memory_maps/dram.yaml)
+instead. The defaults are:
 
 | Region | Base | Default size | Access/use |
 | --- | --- | --- | --- |
@@ -136,10 +141,11 @@ The defaults are:
 <summary><strong>External memory backend</strong></summary>
 
 The default external window ends at `0x8003ffff`, configurable with `external.size`.
-The largest contiguous window addressable by the core is 2 GiB.
+The largest contiguous window addressable by the core is 2 GiB, used with DRAM.
 
 Only one backend is selected per build. The on-chip backends require a
-4 KiB-aligned base and a capacity divisible by 4 KiB. DDR4 support is coming soon.
+4 KiB-aligned base and a capacity divisible by 4 KiB. The DRAM backend uses a single
+window.
 
 </details>
 
@@ -172,7 +178,7 @@ Offsets relative to `0x40000000`:
 | `0x18` | Features | Core feature bits listed above |
 | `0x1c` | Fault | Core fatal-fault signal |
 
-Readiness value `3` means the fabric reset is released and external memory is ready.
+Readiness value `3` means the fabric reset is released and external memory is ready (including MIG calibration for DRAM builds).
 The loader waits up to 30 seconds for readiness `3` before loading.
 The `status` command can inspect status before readiness
 reaches `3`, and `stop` can assert reset without waiting for memory.
@@ -197,6 +203,35 @@ dma_from_device -d /dev/xdma0_c2h_0 -f output.bin -a 0x80000000 -s 1024
 ```
 
 PCIe builds replicate the PHY's final reset distribution register before routing to improve WNS.
+
+## DIMM setup
+
+Select the DIMM backend with `--config=dram`. [`constraints/dimm.xdc`](constraints/dimm.xdc) and and the MIG pblock in
+[`tcl/implementation/macros.tcl`](tcl/implementation/macros.tcl) select DIMM1 (J13).
+
+The profile in [`config/dimm_mig.tcl`](config/dimm_mig.tcl) and
+[`config/dimm_parts/UDIMM4G1R-2400.csv`](config/dimm_parts/UDIMM4G1R-2400.csv) describes a generic
+4 GiB single-rank 64-bit x8 UDIMM at DDR4-2400 15-16-16-39. Larger single-rank modules expose
+their lower 4 GiB.
+
+`dimm_part` in [`config/board.yaml`](config/board.yaml) selects the DIMM profile.
+Profiles are stored as `config/dimm_parts/<part>.csv`, where `<part>` matches the CSV's
+`Part name` column. To add a DIMM, export its
+CSV from the MIG custom part editor, rename, and set `dimm_part`.
+
+<details>
+<summary><strong>DIMM bring-up</strong></summary>
+
+The DRAM memory map exposes the lower 2 GiB of the DIMM due to Coral's memory
+address space, from `0x80000000` to the top of the 32-bit address space.
+This is controlled by `external.size` in
+[`config/memory_maps/dram.yaml`](config/memory_maps/dram.yaml).
+
+Before using a DIMM image, run `bazel run //:status` to confirm readiness `3`
+before loading firmware or issuing PCIe DMA to external memory.
+
+If readiness remains `1`, the fabric reset is released but external memory is
+not done calibrating. If this persists, calibration may be failing.
 
 </details>
 

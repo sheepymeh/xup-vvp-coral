@@ -45,10 +45,9 @@ py_library(
     name = "jtag",
     srcs = ["jtag.py"],
     data = [
+        "//:generated_memory_map",
         "//:jtag_scripts",
-        "//:memory_map",
         "//config:hardware.yaml",
-        "//config:memory_map.yaml",
     ],
     imports = [".."],
     deps = [

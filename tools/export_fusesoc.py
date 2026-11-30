@@ -13,11 +13,13 @@ import yaml
 class BoardConfig(TypedDict):
     fpga_part: str
     reference_hz: int
+    dimm_refclk_hz: int
     fabric_hz: int
     scalar_fabric_hz: int
     vme_fabric_hz: int
     synthesis_jobs: int
     implementation_jobs: int
+    dimm_part: str
 
 
 def copy_core_rtl(source: str | Path, directory: Path, archive: str | Path) -> None:
@@ -90,9 +92,14 @@ def export(arguments: argparse.Namespace) -> None:
         "".join(f"set XUP_{key.upper()} {{{value}}}\n" for key, value in board.items())
     )
     board_core = yaml.safe_load(Path(arguments.template).read_text().split("\n", 1)[1])
+    dimm_profile = Path("config/dimm_parts") / f"{board['dimm_part']}.csv"
+    if not (destination / dimm_profile).is_file():
+        raise FileNotFoundError(f"No DIMM profile {dimm_profile} for dimm_part {board['dimm_part']}")
+    board_core["filesets"]["dimm"]["files"].append(f"sources/{dimm_profile.as_posix()}")
     synth_target = board_core["targets"]["synth"]
     synth_target["flags"] = {
         "pcie": arguments.pcie != "none",
+        "dimm": arguments.ext_mem == "dram",
     }
     synth_target["flow_options"].update(
         part=board["fpga_part"], jobs=board["synthesis_jobs"]
@@ -164,7 +171,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--core", choices=("scalar", "rvv", "vme"), required=True)
     parser.add_argument("--pcie", choices=("none", "gen2x4", "gen3x16"), required=True)
     parser.add_argument("--profile", choices=("debug", "release"), default="release")
-    parser.add_argument("--ext-mem", choices=("bram", "uram"), required=True)
+    parser.add_argument("--ext-mem", choices=("bram", "uram", "dram"), required=True)
     parser.add_argument("--board-source", action="append", default=[])
     parser.add_argument("--upstream-root", required=True)
     parser.add_argument("--upstream-source", action="append", default=[])

@@ -2,7 +2,12 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "board.yaml",
+    "dimm_mig.tcl",
     "hardware.yaml",
-    "memory_map.yaml",
     "pcie_xdma.tcl",
-])
+] + glob(["memory_maps/*.yaml"]))
+
+filegroup(
+    name = "dimm_parts",
+    srcs = glob(["dimm_parts/*.csv"]),
+)

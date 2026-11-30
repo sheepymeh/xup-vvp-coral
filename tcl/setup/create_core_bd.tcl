@@ -78,6 +78,7 @@ foreach bank $XUP_EXTMEM_BANKS {
     lappend extmem_banks $memory_bank
 }
 # On-chip banks share fabric reset and become ready together
+# DRAM uses one MIG window, no bank splitting needed
 connect_bd_net [dict get [lindex $extmem_banks 0] ready_pin] [get_bd_pins {status/extmem_ready}]
 
 # Host-to-width converter

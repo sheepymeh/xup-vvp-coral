@@ -19,6 +19,16 @@ add_files -norecurse [file join $root_dir generated memory_map.svh]
 set_param general.maxThreads $XUP_SYNTHESIS_JOBS
 set_param synth.maxThreads $XUP_SYNTHESIS_JOBS
 
+if {$XUP_EXT_MEM eq "dram"} {
+    # OOC module pins appear after linking
+    set dimm_timing [get_files -quiet *dimm_timing.xdc]
+    if {[llength $dimm_timing] != 1} {
+        error "Expected 1 DIMM timing constraint"
+    }
+    set_property USED_IN_SYNTHESIS false $dimm_timing
+    set_property USED_IN_IMPLEMENTATION true $dimm_timing
+}
+
 set pending_gate [open [file join $report_dir build_gates.txt] w]
 puts $pending_gate "result=NOT_RUN"
 close $pending_gate

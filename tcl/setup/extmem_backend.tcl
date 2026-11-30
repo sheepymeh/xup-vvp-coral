@@ -12,9 +12,9 @@ proc extmem_backend::create_bank {kind prefix data_bits capacity_bytes} {
         error "Memory backend capacity must be multiple of AXI data words"
     }
 
-    if {![is_onchip $kind]} {
-        error "Unknown memory backend: $kind"
+    if {$kind eq "dram"} {
+        return [dram::create_bank $prefix $data_bits $capacity_bytes]
     }
+    # On-chip memory backends (BRAM/URAM)
     return [onchip::create_bank $kind $prefix $data_bits $capacity_bytes]
 }
-

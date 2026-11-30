@@ -20,6 +20,8 @@ xup_implementation::%s
 def _memory_map_impl(ctx):
     tcl = ctx.actions.declare_file("generated/memory_map.tcl")
     svh = ctx.actions.declare_file("generated/memory_map.svh")
+    yaml = ctx.actions.declare_file("generated/memory_map.yaml")
+    ctx.actions.symlink(output = yaml, target_file = ctx.file.src)
     ctx.actions.run(
         executable = ctx.executable.generator,
         arguments = ["--map", ctx.file.src.path, "--out", tcl.dirname],
@@ -28,7 +30,7 @@ def _memory_map_impl(ctx):
         mnemonic = "XupMemoryMap",
     )
     return [
-        DefaultInfo(files = depset([tcl, svh])),
+        DefaultInfo(files = depset([tcl, svh, yaml])),
         OutputGroupInfo(tcl = depset([tcl]), svh = depset([svh])),
     ]
 
@@ -139,7 +141,7 @@ def _implement_impl(ctx):
     project = ctx.actions.declare_directory(ctx.label.name + "/" + _SYSTEM)
     hooks = _hooks(
         ctx,
-        ["finalize_synth", "apply_incremental", "optimize_pcie_reset", "check_route", "check_bitstream", "capture_release"],
+        ["finalize_synth", "apply_incremental", "prepare_placement", "optimize_pcie_reset", "finish_route", "check_bitstream", "capture_release"],
         "implementation/macros.tcl",
     )
     scripts = ctx.files.scripts + hooks
@@ -257,13 +259,21 @@ def xup_fpga_targets(name):
     Args:
         name: FuseSoC source export target name
     """
-    _memory_map(name = "memory_map", src = "//config:memory_map.yaml")
+    native.alias(
+        name = "memory_map",
+        actual = select({
+            ":ext_mem_dram": "//config:memory_maps/dram.yaml",
+            "//conditions:default": "//config:memory_maps/onchip.yaml",
+        }),
+    )
+    _memory_map(name = "generated_memory_map", src = ":memory_map")
     for kind in ["tcl", "svh"]:
-        native.filegroup(name = "memory_map_" + kind, srcs = [":memory_map"], output_group = kind)
+        native.filegroup(name = "memory_map_" + kind, srcs = [":generated_memory_map"], output_group = kind)
     string_flag(name = "core", build_setting_default = "rvv", values = ["scalar", "rvv", "vme"])
     string_flag(name = "pcie", build_setting_default = "gen2x4", values = ["none", "gen2x4", "gen3x16"])
     string_flag(name = "profile", build_setting_default = "release", values = ["debug", "release"])
-    string_flag(name = "ext_mem", build_setting_default = "bram", values = ["bram", "uram"])
+    string_flag(name = "ext_mem", build_setting_default = "bram", values = ["bram", "uram", "dram"])
+    native.config_setting(name = "ext_mem_dram", flag_values = {":ext_mem": "dram"})
     bool_flag(name = "incremental", build_setting_default = True)
     for kind in ["scalar", "rvv", "vme"]:
         native.config_setting(name = "core_" + kind, flag_values = {":core": kind})
@@ -295,10 +305,19 @@ def xup_fpga_targets(name):
             "constraints/fabric_clock.xdc",
         ],
         exclude = [
+            "rtl/ddr4_ready_sync.v",
             "tcl/setup/pcie_host.tcl",
         ],
     ) + [
         "tcl/setup/extmem_backends/onchip.tcl",
+    ]
+    dimm_sources = [
+        "//config:dimm_mig.tcl",
+        "//config:dimm_parts",
+        "constraints/dimm.xdc",
+        "constraints/dimm_timing.xdc",
+        "rtl/ddr4_ready_sync.v",
+        "tcl/setup/extmem_backends/dram.tcl",
     ]
     pcie_sources = [
         "//config:pcie_xdma.tcl",
@@ -312,7 +331,7 @@ def xup_fpga_targets(name):
         profile = ":profile",
         ext_mem = ":ext_mem",
         board = "//config:board.yaml",
-        board_sources = common_sources + pcie_sources,
+        board_sources = common_sources + dimm_sources + pcie_sources,
         upstream_sources = [
             "@coralnpu_hw//fpga:check_pin_assignments.tcl",
             "@coralnpu_hw//fpga/rtl:clkgen_wrapper.sv",

@@ -118,7 +118,7 @@ def control(action: str, elf: Path | None = None) -> None:
     image = None
     if action in {"load", "run"}:
         assert elf is not None
-        memory_map = load_map(runfile("config/memory_map.yaml"))
+        memory_map = load_map(runfile("generated/memory_map.yaml"))
         image = read_image(elf.read_bytes(), memory_map)
 
     config = hardware_config()

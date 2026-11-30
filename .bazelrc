@@ -24,3 +24,4 @@ build:vme --//:core=vme
 build:jtag --//:pcie=none
 build:debug --//:profile=debug
 build:release --//:profile=release
+build:dram --//:ext_mem=dram
