@@ -26,6 +26,7 @@ xup_fpga_targets(name = "fusesoc_sources")
         "run",
         "stop",
         "status",
+        "xdma",
         "save_checkpoint",
     ]
 ]

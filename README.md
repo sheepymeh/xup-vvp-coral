@@ -21,13 +21,14 @@ flowchart LR
     DMA -->|M_AXI| DM[DMA memory SmartConnect]
     DM --> CA
     DM --> EMUX
+    DM -->|XDMA only| STATUS
     XDMA[Optional XDMA] --> PCIECONV[Width conversion when needed]
-    PCIECONV --> EMUX
+    PCIECONV --> DM
     EMUX --> MEM[External memory]
 ```
 
 SmartConnect connects the core, DMA, JTAG, and XDMA to external memory.
-The JTAG host can also access status registers and the core's AXI slave.
+JTAG and XDMA can also access status registers and the core's AXI slave.
 All memory addresses are global.
 
 The DDR4 MIG has its own UI clock domain, bridged to the fabric using an
@@ -187,7 +188,8 @@ reaches `3`, and `stop` can assert reset without waiting for memory.
 
 ## PCIe and XDMA
 
-XDMA exposes the external memory window via one H2C and one C2H channel.
+XDMA exposes the shell status registers, ITCM, DTCM, core CSRs, and external
+memory window via one H2C and one C2H channel.
 
 | Setting | Link | XDMA AXI interface | Remarks |
 | --- | --- | --- | --- |
@@ -200,6 +202,15 @@ Wait for readiness `3` before accessing external memory. Transfers can be done v
 ```sh
 dma_to_device -d /dev/xdma0_h2c_0 -f input.bin -a 0x80000000 -s 1024
 dma_from_device -d /dev/xdma0_c2h_0 -f output.bin -a 0x80000000 -s 1024
+```
+
+`//:xdma` mirrors the JTAG `load`, `run`, `stop`, and `status` commands over
+XDMA, waiting for readiness `3` before loading. `--device` selects the XDMA
+device prefix, defaulting to `/dev/xdma0`.
+
+```sh
+bazel run //:xdma -- run "$firmware_elf"
+bazel run //:xdma -- --device /dev/xdma1 status
 ```
 
 PCIe builds replicate the PHY's final reset distribution register before routing to improve WNS.

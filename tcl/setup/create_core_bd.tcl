@@ -63,7 +63,7 @@ set_property -dict [list \
 create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 extmem_interconnect
 set bank_count [llength $XUP_EXTMEM_BANKS]
 set_property -dict [list \
-    CONFIG.NUM_SI [expr {$XUP_PCIE_ENABLED ? 4 : 3}] \
+    CONFIG.NUM_SI 3 \
     CONFIG.NUM_MI [expr {$bank_count + 1}] \
     CONFIG.NUM_CLKS 1 \
 ] [get_bd_cells {extmem_interconnect}]
@@ -135,9 +135,27 @@ foreach {name base size} [list \
 foreach {name base size} [list itcm $XUP_ITCM_BASE $XUP_ITCM_SIZE dtcm $XUP_DTCM_BASE $XUP_DTCM_SIZE] {
     create_bd_addr_seg -range $size -offset $base [get_bd_addr_spaces dma/M_AXI] $core_segment SEG_dma_$name
 }
-foreach space [list $jtag_address_space $core_address_space] {
+set dma_register_spaces [list $jtag_address_space $core_address_space]
+# XDMA shares DMA path, add CSR for host comands
+if {$XUP_PCIE_ENABLED} {
+    foreach {name base size} [list \
+        itcm $XUP_ITCM_BASE $XUP_ITCM_SIZE \
+        dtcm $XUP_DTCM_BASE $XUP_DTCM_SIZE \
+        csr $XUP_CORE_CSR_BASE $XUP_CORE_CSR_SIZE \
+    ] {
+        create_bd_addr_seg -range $size -offset $base [get_bd_addr_spaces pcie_xdma/M_AXI] $core_segment SEG_pcie_$name
+    }
+    # xup_pcie::attach reroutes status, reassign JTAG
+    foreach space [list $jtag_address_space [get_bd_addr_spaces dma/M_AXI] [get_bd_addr_spaces pcie_xdma/M_AXI]] {
+        assign_bd_address -offset $XUP_SHELL_BASE -range $XUP_SHELL_SIZE -target_address_space $space [get_bd_addr_segs {status/S_AXI/reg0}] -force
+    }
+    lappend dma_register_spaces [get_bd_addr_spaces pcie_xdma/M_AXI]
+}
+foreach space $dma_register_spaces {
     assign_bd_address -offset $XUP_DMA_BASE -range $XUP_DMA_SIZE -target_address_space $space [get_bd_addr_segs dma/S_AXI/reg0] -force
 }
+# Prevent DMA from reprogramming mid transfer
+exclude_bd_addr_seg -target_address_space [get_bd_addr_spaces dma/M_AXI] [get_bd_addr_segs dma/S_AXI/reg0]
 # External memory region
 foreach memory_bank $extmem_banks {
     foreach space $extmem_address_spaces {

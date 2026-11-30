@@ -71,10 +71,8 @@ module status_regs #(
                     `XUP_SHELL_READINESS_OFFSET: s_axi_rdata <= {30'd0, (aresetn && extmem_ready), aresetn};
                     `XUP_SHELL_FEATURES_OFFSET: s_axi_rdata <= FEATURES; // Bits 0: core present. Bit 1: RVV enabled. Bit 2: VME enabled
                     `XUP_SHELL_FAULT_OFFSET: s_axi_rdata <= {31'd0, core_fault};
-                    default: begin
-                        s_axi_rdata <= 32'd0;
-                        s_axi_rresp <= 2'b11; // DECERR: unmapped or misaligned word
-                    end
+                    // Read zero for unused addresses, since XDMA reads cover neighboring words
+                    default: s_axi_rdata <= 32'd0;
                 endcase
             end
         end

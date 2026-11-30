@@ -9,14 +9,16 @@ from pathlib import Path
 from typing import cast
 
 import yaml
-from python.runfiles import runfiles
 
 from tools.elf_image import read_image, write_load_plan
-from tools.generate_memory_map import load_map
-
-
-def runfile(name: str) -> Path:
-    return Path(runfiles.Create().Rlocation("xup_vvp/" + name))
+from tools.host import (
+    add_core_commands,
+    memory_map,
+    print_result,
+    print_status,
+    resolve_input_path,
+    runfile,
+)
 
 
 def log_path(action: str) -> Path:
@@ -25,11 +27,6 @@ def log_path(action: str) -> Path:
         / "build/hardware"
         / f"{action}.log"
     )
-
-
-def resolve_input_path(value: Path) -> Path:
-    # bazel run starts in runfiles. Resolve paths from the caller's cwd
-    return (Path(os.environ["BUILD_WORKING_DIRECTORY"]) / value.expanduser()).resolve()
 
 
 def hardware_config() -> dict[str, str]:
@@ -42,7 +39,7 @@ def run_vivado(
     log_file: Path,
     *,
     timeout: float | None = None,
-) -> None:
+) -> list[str]:
     log_file.parent.mkdir(parents=True, exist_ok=True)
     print(f"JTAG {script.stem} (log: {log_file})", flush=True)
     command = [
@@ -71,9 +68,7 @@ def run_vivado(
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         raise RuntimeError(f"JTAG operation failed. See {log_file}") from error
 
-    for line in log_file.read_text().splitlines():
-        if line.startswith("XUP_STATUS "):
-            print(line.removeprefix("XUP_STATUS "))
+    return log_file.read_text().splitlines()
 
 
 def program(bit: Path) -> None:
@@ -115,11 +110,11 @@ def program(bit: Path) -> None:
 
 def control(action: str, elf: Path | None = None) -> None:
     # Prepare/validate PT_LOADs before opening Vivado hardware session
+    core_map = memory_map()
     image = None
     if action in {"load", "run"}:
         assert elf is not None
-        memory_map = load_map(runfile("generated/memory_map.yaml"))
-        image = read_image(elf.read_bytes(), memory_map)
+        image = read_image(elf.read_bytes(), core_map)
 
     config = hardware_config()
     tcl_args: list[str | Path] = [
@@ -129,13 +124,19 @@ def control(action: str, elf: Path | None = None) -> None:
     with tempfile.TemporaryDirectory(prefix="xup-load-") as directory:
         if image is not None:
             tcl_args.append(write_load_plan(image, directory))
-        run_vivado(runfile("tcl/post_build/control_core.tcl"), tcl_args, log_path(action))
-    match action:
-        case "load" | "run":
-            state = "execution started" if action == "run" else "core remains stopped"
-            print(f"Loaded {elf}: {state}")
-        case "stop":
-            print("Core stopped: reset asserted, clock gated")
+        lines = run_vivado(
+            runfile("tcl/post_build/control_core.tcl"), tcl_args, log_path(action)
+        )
+    if action == "status":
+        line = next((line for line in lines if line.startswith("XUP_CORE_STATUS ")), None)
+        if line is None:
+            raise RuntimeError(f"No core status in {log_path(action)}")
+        registers = {
+            name: int(value)
+            for name, value in (field.split("=") for field in line.split()[1:])
+        }
+        print_status(registers, core_map["core_csr"]["reset_bit"])
+    print_result(action, elf)
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -145,14 +146,7 @@ def make_parser() -> argparse.ArgumentParser:
         "program", help="Program BIT file. Use its sibling LTX when present"
     )
     program_parser.add_argument("bitstream", type=Path)
-    for command, help_text in (
-        ("load", "Load/verify an RV32 ELF"),
-        ("run", "Load/verify/start an RV32 ELF"),
-    ):
-        parser = commands.add_parser(command, help=help_text)
-        parser.add_argument("elf", type=Path)
-    commands.add_parser("stop")
-    commands.add_parser("status")
+    add_core_commands(commands)
     return cli
 
 

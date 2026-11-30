@@ -194,14 +194,7 @@ proc core_loader_session {session} {
             set fault [axi_read32 $axi [expr {$::XUP_SHELL_BASE + $::XUP_SHELL_FAULT_OFFSET}]]
             set control [axi_read32 $axi [expr {$::XUP_CORE_CSR_BASE + $::XUP_CORE_CSR_CONTROL_OFFSET}]]
             set status [axi_read32 $axi [expr {$::XUP_CORE_CSR_BASE + $::XUP_CORE_CSR_STATUS_OFFSET}]]
-            set kind [expr {$features & 4 ? {VME} : ($features & 2 ? {RVV} : {scalar})}]
-            puts "XUP_STATUS Core: $kind"
-            puts "XUP_STATUS Reset: [expr {$control & (1 << $::XUP_CORE_CSR_RESET_BIT) ? {asserted} : {released}}]"
-            puts "XUP_STATUS Clock: [expr {$control & 2 ? {gated} : {running}}]"
-            puts "XUP_STATUS Memory: [expr {$readiness & 2 ? {ready} : {waiting for readiness}}]"
-            puts "XUP_STATUS Execution: [expr {$status & 1 ? {halted} : {not halted}}]"
-            puts "XUP_STATUS Fault: [expr {$fault || ($status & 2) ? {asserted} : {clear}}]"
-            puts "XUP_STATUS Registers: readiness=$readiness features=$features control=[format 0x%08x $control] status=[format 0x%08x $status]"
+            puts "XUP_CORE_STATUS readiness=$readiness features=$features fault=$fault control=$control status=$status"
         }
         stop {
             core_csr_write $axi $::XUP_CORE_CSR_CONTROL_OFFSET $::XUP_CORE_CSR_RESET_VALUE

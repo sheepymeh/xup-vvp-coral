@@ -1,4 +1,3 @@
-# XDMA host access to external memory
 namespace eval xup_pcie {}
 
 proc xup_pcie::attach {} {
@@ -45,7 +44,17 @@ proc xup_pcie::attach {} {
         set fabric_axi_master pcie_width_converter/M_AXI
     }
 
-    connect_bd_intf_net [get_bd_intf_pins $fabric_axi_master] [get_bd_intf_pins {extmem_interconnect/S03_AXI}]
+    set_property -dict [list CONFIG.NUM_SI 2 CONFIG.NUM_MI 3] [get_bd_cells {dma_memory}]
+    connect_bd_intf_net [get_bd_intf_pins $fabric_axi_master] [get_bd_intf_pins {dma_memory/S01_AXI}]
+
+    create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 shell_access
+    set_property -dict [list CONFIG.NUM_SI 2 CONFIG.NUM_MI 1 CONFIG.NUM_CLKS 1] [get_bd_cells {shell_access}]
+    delete_bd_objs [get_bd_intf_nets -of_objects [get_bd_intf_pins {status/S_AXI}]]
+    connect_bd_intf_net [get_bd_intf_pins {jtag_interconnect/M00_AXI}] [get_bd_intf_pins {shell_access/S00_AXI}]
+    connect_bd_intf_net [get_bd_intf_pins {dma_memory/M02_AXI}] [get_bd_intf_pins {shell_access/S01_AXI}]
+    connect_bd_intf_net [get_bd_intf_pins {shell_access/M00_AXI}] [get_bd_intf_pins {status/S_AXI}]
+    connect_bd_net [get_bd_ports {fabric_clk}] [get_bd_pins {shell_access/aclk}]
+    connect_bd_net [get_bd_ports {fabric_aresetn}] [get_bd_pins {shell_access/aresetn}]
     connect_bd_net \
         [get_bd_pins {pcie_xdma/axi_aclk}] \
         [get_bd_pins {pcie_clock_converter/s_axi_aclk}]
@@ -59,6 +68,6 @@ proc xup_pcie::attach {} {
         [get_bd_ports {fabric_aresetn}] \
         [get_bd_pins {pcie_clock_converter/m_axi_aresetn}]
 
-    # Share external memory address map with core/JTAG
+    # Share address map with core/JTAG
     return [get_bd_addr_spaces {pcie_xdma/M_AXI}]
 }
