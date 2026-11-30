@@ -8,7 +8,9 @@ __pycache__/
 /clockInfo.txt
 /cong/
 /generated/
+/incremental/
 /reports/
 /results/
 /xvlog.pb
 /bazel-*
+/.metals/

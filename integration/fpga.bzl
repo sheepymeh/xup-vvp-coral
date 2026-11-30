@@ -260,12 +260,14 @@ def xup_fpga_targets(name):
         name: FuseSoC source export target name
     """
     native.alias(
-        name = "memory_map",
+        name = "memory_map_default",
         actual = select({
             ":ext_mem_dram": "//config:memory_maps/dram.yaml",
             "//conditions:default": "//config:memory_maps/onchip.yaml",
         }),
     )
+
+    native.label_flag(name = "memory_map", build_setting_default = ":memory_map_default")
     _memory_map(name = "generated_memory_map", src = ":memory_map")
     for kind in ["tcl", "svh"]:
         native.filegroup(name = "memory_map_" + kind, srcs = [":generated_memory_map"], output_group = kind)

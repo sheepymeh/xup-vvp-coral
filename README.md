@@ -79,11 +79,12 @@ Available build settings are
 | `--//:core` | `scalar`, `rvv`, `vme` | `rvv` |
 | `--//:pcie` | `none`, `gen2x4`, `gen3x16` | `gen2x4` |
 | `--//:ext_mem` | `bram`, `uram`, `dram` | `bram` |
+| `--//:memory_map` | Bazel label of a memory map YAML | Depends on `--//:ext_mem` |
 | `--//:profile` | `debug`, `release` | `release` |
 | `--//:incremental` | `true`, `false` | `true` |
 
 Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug`,
-`release`, and `dram`.
+`release`, `uram`, and `dram`.
 
 <details>
 <summary><strong>Build stages</strong></summary>
@@ -127,7 +128,11 @@ RVV and VME use VLEN 128
 [`config/memory_maps/onchip.yaml`](config/memory_maps/onchip.yaml) generates
 address constants used by RTL, Tcl, and the generated firmware linker script.
 `--//:ext_mem=dram` selects [`config/memory_maps/dram.yaml`](config/memory_maps/dram.yaml)
-instead. The defaults are:
+instead.
+
+Use `--//:memory_map` to override, for example
+`--//:memory_map=//config:memory_maps/custom.yaml` for
+`config/memory_maps/custom.yaml`. The defaults are:
 
 | Region | Base | Default size | Access/use |
 | --- | --- | --- | --- |
