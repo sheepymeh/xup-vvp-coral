@@ -4,7 +4,7 @@ if {
         open_project [lindex $argv 0]
         source [file join [file dirname [info script]] .. project_context.tcl]
         source [file join $root_dir tcl implementation macros.tcl]
-        set_param general.maxThreads $XUP_BUILD_JOBS
+        set_param general.maxThreads $XUP_IMPLEMENTATION_JOBS
 
         set synthesis [get_runs {synth_1}]
         if {[get_property PROGRESS $synthesis] ne "100%" || [get_property NEEDS_REFRESH $synthesis]} {

@@ -16,8 +16,8 @@ set_property include_dirs [list [file join $root_dir generated]] [current_filese
 # Register generated SystemVerilog header for block-design parsing
 add_files -norecurse [file join $root_dir generated memory_map.svh]
 
-set_param general.maxThreads $XUP_BUILD_JOBS
-set_param synth.maxThreads $XUP_BUILD_JOBS
+set_param general.maxThreads $XUP_SYNTHESIS_JOBS
+set_param synth.maxThreads $XUP_SYNTHESIS_JOBS
 
 set pending_gate [open [file join $report_dir build_gates.txt] w]
 puts $pending_gate "result=NOT_RUN"
@@ -36,7 +36,7 @@ if {$XUP_BUILD_PROFILE eq "debug"} {
 report_ip_status -file [file join $report_dir ip_status.rpt]
 write_bd_tcl -force [file join $report_dir ${xup_bd_name}_generated.tcl]
 set configuration [open [file join $report_dir build_configuration.txt] w]
-puts $configuration "core=$XUP_CORE_TYPE\npcie=$XUP_PCIE\next_mem=$XUP_EXT_MEM\nexternal_bytes=$XUP_EXTERNAL_SIZE\njobs=$XUP_BUILD_JOBS\npart=$XUP_FPGA_PART\nvivado=[version -short]\nreference_hz=$XUP_REFERENCE_HZ\nfabric_hz=$XUP_FABRIC_HZ\nproject_file=[current_project].xpr"
+puts $configuration "core=$XUP_CORE_TYPE\npcie=$XUP_PCIE\next_mem=$XUP_EXT_MEM\nexternal_bytes=$XUP_EXTERNAL_SIZE\njobs=$XUP_SYNTHESIS_JOBS\npart=$XUP_FPGA_PART\nvivado=[version -short]\nreference_hz=$XUP_REFERENCE_HZ\nfabric_hz=$XUP_FABRIC_HZ\nproject_file=[current_project].xpr"
 foreach ip [get_ips] {
     puts $configuration "ip=[get_property NAME $ip] vlnv=[get_property IPDEF $ip]"
 }

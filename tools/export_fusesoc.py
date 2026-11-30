@@ -16,7 +16,8 @@ class BoardConfig(TypedDict):
     fabric_hz: int
     scalar_fabric_hz: int
     vme_fabric_hz: int
-    build_jobs: int
+    synthesis_jobs: int
+    implementation_jobs: int
 
 
 def copy_core_rtl(source: str | Path, directory: Path, archive: str | Path) -> None:
@@ -94,7 +95,7 @@ def export(arguments: argparse.Namespace) -> None:
         "pcie": arguments.pcie != "none",
     }
     synth_target["flow_options"].update(
-        part=board["fpga_part"], jobs=board["build_jobs"]
+        part=board["fpga_part"], jobs=board["synthesis_jobs"]
     )
 
     frequency = {
