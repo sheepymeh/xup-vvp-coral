@@ -46,13 +46,13 @@ connect_bd_net \
     [get_bd_pins {core/dm_rsp_ready}]
 
 create_bd_cell -type ip -vlnv xilinx.com:ip:axi_dwidth_converter:2.1 jtag_core_width_converter
-# PACKING_LEVEL 0: CSR interface depends on write addresses
+# Pack only modifiable (AxCACHE[1]) transfers
 set_property -dict [list \
     CONFIG.ACLK_ASYNC 0 \
     CONFIG.ADDR_WIDTH 32 \
     CONFIG.FIFO_MODE 0 \
     CONFIG.MI_DATA_WIDTH 128 \
-    CONFIG.PACKING_LEVEL 0 \
+    CONFIG.PACKING_LEVEL 1 \
     CONFIG.PROTOCOL AXI4 \
     CONFIG.READ_WRITE_MODE READ_WRITE \
     CONFIG.SI_DATA_WIDTH 32 \

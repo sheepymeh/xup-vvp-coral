@@ -35,8 +35,7 @@ All memory addresses are global.
 The core external AXI master is 128-bit data, 32-bit byte address, with six-bit transaction IDs.
 JTAG AXI is 32-bit data and uses a width converter to access the core's internal AXI slave.
 The JTAG loader splits memory transfers at 256 32-bit words, 4 KiB boundaries,
-and memory-region ends. Its CSR path disables width converter packing and
-writes each aligned 32-bit register separately.
+and memory-region ends.
 
 </details>
 

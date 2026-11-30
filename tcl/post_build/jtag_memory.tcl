@@ -70,8 +70,9 @@ proc axi_memory_write_words {axi address words base size} {
     foreach chunk $chunks {
         lassign $chunk current length
         set data [axi_encode_words [lrange $words $offset [expr {$offset + $length - 1}]]]
+        # Modifiable (AxCACHE[1]) lets core width converter pack narrow TCM bursts
         create_hw_axi_txn xup_memory_write $axi -force -type WRITE \
-            -address [axi_word_address $current] -len $length -burst INCR -cache 0 -data $data
+            -address [axi_word_address $current] -len $length -burst INCR -cache 2 -data $data
         run_hw_axi [get_hw_axi_txns {xup_memory_write}]
         axi_assert_response $axi WRITE
         incr offset $length
@@ -85,7 +86,7 @@ proc axi_memory_read_words {axi address count base size} {
     foreach chunk $chunks {
         lassign $chunk current length
         create_hw_axi_txn xup_memory_read $axi -force -type READ \
-            -address [axi_word_address $current] -len $length -burst INCR -cache 0
+            -address [axi_word_address $current] -len $length -burst INCR -cache 2
         set transaction [get_hw_axi_txns {xup_memory_read}]
         run_hw_axi $transaction
         axi_assert_response $axi READ
