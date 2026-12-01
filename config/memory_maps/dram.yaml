@@ -40,6 +40,8 @@ shell_registers:
   readiness: 0x10
   features: 0x18
   fault: 0x1c
+  extmem_delay: 0x20
+  extmem_counters: 0x40
 
 core_csr:
   control_offset: 0x00

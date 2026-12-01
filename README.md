@@ -6,7 +6,8 @@ Custom shell for CoralNPU with the BittWare XUP-VVP/CVP-13.
 <summary><strong>Architecture overview</strong></summary>
 
 Bazel exports the chosen core and board sources to FuseSoC, then uses Vivado.
-The shell provides JTAG AXI access, XDMA, and external memory.
+The shell provides JTAG AXI access, XDMA, and external memory behind a latency model and
+traffic counters.
 
 ```mermaid
 flowchart LR
@@ -24,7 +25,10 @@ flowchart LR
     DM -->|XDMA only| STATUS
     XDMA[Optional XDMA] --> PCIECONV[Width conversion when needed]
     PCIECONV --> DM
-    EMUX --> MEM[External memory]
+    EMUX --> DELAY[Latency model<br/>and counters]
+    STATUS <-->|Delay, counters| DELAY
+    DELAY --> BMUX[Bank SmartConnect<br/>with several banks]
+    BMUX --> MEM[External memory banks]
 ```
 
 SmartConnect connects the core, DMA, JTAG, and XDMA to external memory.
@@ -139,7 +143,7 @@ Use `--//:memory_map` to override, for example
 | ITCM | `0x00000000` | 8 KiB | Loadable and executable firmware |
 | DTCM | `0x00010000` | 32 KiB | Loadable data and stack |
 | Core CSR | `0x00030000` | 4 KiB | Core control and status registers |
-| Shell registers | `0x40000000` | 64 KiB | Read-only board status |
+| Shell registers | `0x40000000` | 64 KiB | Board status, external memory delay and counters |
 | DMA registers | `0x40050000` | 4 KiB | DMA control and status |
 | External memory | `0x80000000` | 256 KiB | Loadable data for the selected backend |
 
@@ -149,9 +153,13 @@ Use `--//:memory_map` to override, for example
 The default external window ends at `0x8003ffff`, configurable with `external.size`.
 The largest contiguous window addressable by the core is 2 GiB, used with DRAM.
 
+Every build passes external memory traffic through a latency model with traffic counters, see
+the shell status registers. With delay 0 it passes requests straight through.
+
 Only one backend is selected per build. The on-chip backends require a
 4 KiB-aligned base and a capacity divisible by 4 KiB. The DRAM backend uses a single
-window.
+window. Managers see external memory through the smallest aligned power-of-two window holding it,
+which must not overlap other regions.
 
 </details>
 
@@ -183,6 +191,22 @@ Offsets relative to `0x40000000`:
 | `0x10` | Readiness | Bit 0: fabric reset released. Bit 1: external memory ready |
 | `0x18` | Features | Core feature bits listed above |
 | `0x1c` | Fault | Core fatal-fault signal |
+| `0x20` | External delay | Requested delay in [7:0] (writable), delay in force in [15:8] |
+| `0x40`-`0x7c` | External counters | Eight 64-bit counters as low/high words: cycles, read requests, read beats, read occupancy, read busy cycles, write requests, write occupancy, write busy cycles |
+
+Other offsets read as zero and reject writes.
+
+The external delay holds every external read address and write response for that many fabric
+cycles, outstanding requests still overlap. A new delay comes into force once no external read
+address or write response is held or in flight. Any nonzero delay adds at least the latency
+of its FIFOs, a few cycles, delay 0 passes requests straight through.
+
+The counters run from fabric reset and observe the managers' side, so they include the delay and
+every manager. A read is open from address accept to its last data beat, a write from address
+accept to its response, write data sent ahead of the address is not counted. Occupancy sums the
+open requests every cycle, so occupancy over requests is the mean latency and occupancy over
+cycles the mean number open. Busy counts cycles with at least one open request. Reading a
+counter's low word latches its high word, read low then high for a consistent value.
 
 Readiness value `3` means the fabric reset is released and external memory is ready (including MIG calibration for DRAM builds).
 The loader waits up to 30 seconds for readiness `3` before loading.

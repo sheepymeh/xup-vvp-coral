@@ -37,6 +37,25 @@ def validate_integer(
     return value
 
 
+# Shell register sizes in bytes, status_regs.v decodes all of them
+SHELL_REGISTERS = {
+    "heartbeat": 4,
+    "readiness": 4,
+    "features": 4,
+    "fault": 4,
+    "extmem_delay": 4,
+    "extmem_counters": 64,
+}
+
+
+def external_window(region: MemoryRegion) -> tuple[int, int]:
+    """Aligned power-of-two window, at least 4 KiB, through which managers see external memory"""
+    size = 4096
+    while (region["base"] & -size) + size < region["base"] + region["size"]:
+        size *= 2
+    return region["base"] & -size, size
+
+
 def validate_map(memory_map: object) -> MemoryMap:
     if not isinstance(memory_map, dict):
         raise MapError("map must be a YAML mapping")
@@ -75,29 +94,42 @@ def validate_map(memory_map: object) -> MemoryMap:
             raise MapError(f"regions {previous['name']} and {region['name']} overlap")
         previous = region
 
-    for label, entries, aperture in (
+    window_base, window_size = external_window(by_name["external"])
+    for region in regions:
+        if (
+            region["name"] != "external"
+            and region["base"] < window_base + window_size
+            and window_base < region["base"] + region["size"]
+        ):
+            raise MapError(f"external window overlaps {region['name']}")
+
+    shell = memory_map["shell_registers"]
+    if not isinstance(shell, dict) or shell.keys() != SHELL_REGISTERS.keys():
+        raise MapError(f"shell_registers must define {sorted(SHELL_REGISTERS)}")
+    for label, blocks, aperture in (
         (
             "core_csr",
             [
-                memory_map["core_csr"][name]
+                (memory_map["core_csr"][name], 4)
                 for name in ("control_offset", "start_pc_offset", "status_offset")
             ],
             by_name["core_csr"],
         ),
         (
             "shell_registers",
-            list(memory_map["shell_registers"].values()),
+            [(shell[name], size) for name, size in SHELL_REGISTERS.items()],
             by_name["shell"],
         ),
     ):
-        if not isinstance(entries, list) or not entries:
-            raise MapError(f"{label} must define offsets")
-        if len(set(entries)) != len(entries):
-            raise MapError(f"{label} offsets must be unique")
-        for offset in entries:
+        for offset, _ in blocks:
             validate_integer(offset, label)
-            if offset % 4 or offset + 4 > aperture["size"]:
+        end = 0
+        for offset, size in sorted(blocks):
+            if offset % 4 or offset + size > aperture["size"]:
                 raise MapError(f"{label} offset is unaligned or outside its aperture")
+            if offset < end:
+                raise MapError(f"{label} overlap")
+            end = offset + size
 
     contract = memory_map["core_csr"]
     validate_integer(contract["reset_bit"], "reset_bit", maximum=31)
@@ -133,6 +165,11 @@ def memory_map_constants(memory_map: MemoryMap) -> dict[str, int]:
         "reset_value",
     ):
         values["XUP_CORE_CSR_" + name.upper()] = memory_map["core_csr"][name]
+
+    regions = {region["name"]: region for region in memory_map["regions"]}
+    values["XUP_EXTERNAL_WINDOW_BASE"], values["XUP_EXTERNAL_WINDOW_SIZE"] = (
+        external_window(regions["external"])
+    )
     return values
 
 

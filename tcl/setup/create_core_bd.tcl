@@ -61,18 +61,37 @@ set_property -dict [list \
 
 # Arbitrate memory and DMA register access between core/JTAG/DMA/XDMA
 create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 extmem_interconnect
-set bank_count [llength $XUP_EXTMEM_BANKS]
 set_property -dict [list \
     CONFIG.NUM_SI 3 \
-    CONFIG.NUM_MI [expr {$bank_count + 1}] \
+    CONFIG.NUM_MI 2 \
     CONFIG.NUM_CLKS 1 \
 ] [get_bd_cells {extmem_interconnect}]
+# All external memory traffic passes one latency model/monitor, then fans out to banks
+create_bd_cell -type module -reference axi_mem_delay extmem_delay
+connect_bd_intf_net [get_bd_intf_pins extmem_interconnect/M00_AXI] [get_bd_intf_pins extmem_delay/S_AXI]
+connect_bd_net [get_bd_pins status/extmem_delay] [get_bd_pins extmem_delay/delay]
+connect_bd_net [get_bd_pins extmem_delay/active_delay] [get_bd_pins status/extmem_active_delay]
+connect_bd_net [get_bd_pins extmem_delay/counters] [get_bd_pins status/extmem_counters]
+set bank_count [llength $XUP_EXTMEM_BANKS]
+set bank_ports [list [get_bd_intf_pins extmem_delay/M_AXI]]
+if {$bank_count > 1} {
+    create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 extmem_bank_interconnect
+    set_property -dict [list CONFIG.NUM_SI 1 CONFIG.NUM_MI $bank_count CONFIG.NUM_CLKS 1] \
+        [get_bd_cells {extmem_bank_interconnect}]
+    connect_bd_intf_net [get_bd_intf_pins extmem_delay/M_AXI] [get_bd_intf_pins extmem_bank_interconnect/S00_AXI]
+    connect_bd_net [get_bd_ports {fabric_clk}] [get_bd_pins {extmem_bank_interconnect/aclk}]
+    connect_bd_net [get_bd_ports {fabric_aresetn}] [get_bd_pins {extmem_bank_interconnect/aresetn}]
+    set bank_ports {}
+    for {set index 0} {$index < $bank_count} {incr index} {
+        lappend bank_ports [get_bd_intf_pins [format extmem_bank_interconnect/M%02d_AXI $index]]
+    }
+}
 set extmem_banks {}
 foreach bank $XUP_EXTMEM_BANKS {
     set memory_bank [extmem_backend::create_bank [dict get $bank kind] [dict get $bank prefix] 128 [dict get $bank size]]
     dict set memory_bank base [dict get $bank base]
     set index [llength $extmem_banks]
-    connect_bd_intf_net [get_bd_intf_pins [format extmem_interconnect/M%02d_AXI $index]] [dict get $memory_bank axi]
+    connect_bd_intf_net [lindex $bank_ports $index] [dict get $memory_bank axi]
     connect_bd_net [get_bd_ports {fabric_clk}] {*}[dict get $memory_bank clock_pins]
     connect_bd_net [get_bd_ports {fabric_aresetn}] {*}[dict get $memory_bank reset_pins]
     lappend extmem_banks $memory_bank
@@ -89,7 +108,7 @@ connect_bd_intf_net [get_bd_intf_pins core_access/M00_AXI] [get_bd_intf_pins cor
 connect_bd_intf_net [get_bd_intf_pins dma/M_AXI] [get_bd_intf_pins dma_memory/S00_AXI]
 connect_bd_intf_net [get_bd_intf_pins dma_memory/M00_AXI] [get_bd_intf_pins core_access/S01_AXI]
 connect_bd_intf_net [get_bd_intf_pins dma_memory/M01_AXI] [get_bd_intf_pins extmem_interconnect/S02_AXI]
-connect_bd_intf_net [get_bd_intf_pins [format extmem_interconnect/M%02d_AXI $bank_count]] [get_bd_intf_pins dma/S_AXI]
+connect_bd_intf_net [get_bd_intf_pins extmem_interconnect/M01_AXI] [get_bd_intf_pins dma/S_AXI]
 # Host-to-external memory path
 connect_bd_intf_net [get_bd_intf_pins {jtag_interconnect/M02_AXI}] [get_bd_intf_pins {extmem_interconnect/S00_AXI}]
 # Core-to-external memory path
@@ -106,12 +125,14 @@ connect_bd_net \
     [get_bd_ports {fabric_clk}] \
     [get_bd_pins {core/aclk}] \
     [get_bd_pins {jtag_core_width_converter/s_axi_aclk}] \
-    [get_bd_pins {extmem_interconnect/aclk}]
+    [get_bd_pins {extmem_interconnect/aclk}] \
+    [get_bd_pins {extmem_delay/aclk}]
 connect_bd_net \
     [get_bd_ports {fabric_aresetn}] \
     [get_bd_pins {core/aresetn}] \
     [get_bd_pins {jtag_core_width_converter/s_axi_aresetn}] \
-    [get_bd_pins {extmem_interconnect/aresetn}]
+    [get_bd_pins {extmem_interconnect/aresetn}] \
+    [get_bd_pins {extmem_delay/aresetn}]
 connect_bd_net \
     [get_bd_pins {core/fault}] \
     [get_bd_pins {status/core_fault}]
@@ -156,12 +177,14 @@ foreach space $dma_register_spaces {
 }
 # Prevent DMA from reprogramming mid transfer
 exclude_bd_addr_seg -target_address_space [get_bd_addr_spaces dma/M_AXI] [get_bd_addr_segs dma/S_AXI/reg0]
-# External memory region
+# External memory region: managers see one aligned power-of-two window, the delay model maps banks
+foreach space $extmem_address_spaces {
+    assign_bd_address -offset $XUP_EXTERNAL_WINDOW_BASE -range $XUP_EXTERNAL_WINDOW_SIZE -target_address_space $space \
+        [get_bd_addr_segs extmem_delay/S_AXI/reg0] -force
+}
 foreach memory_bank $extmem_banks {
-    foreach space $extmem_address_spaces {
-        assign_bd_address -offset [dict get $memory_bank base] -range [dict get $memory_bank capacity_bytes] \
-            -target_address_space $space [dict get $memory_bank address_segment] -force
-    }
+    assign_bd_address -offset [dict get $memory_bank base] -range [dict get $memory_bank capacity_bytes] \
+        -target_address_space [get_bd_addr_spaces extmem_delay/M_AXI] [dict get $memory_bank address_segment] -force
 }
 
 validate_bd_design
