@@ -1,4 +1,4 @@
-"""Retain one validated incremental implementation reference per core"""
+"""Retain one validated incremental implementation reference per core module"""
 
 import argparse
 import os
@@ -18,11 +18,8 @@ def save_checkpoint(
 ) -> None:
     if read_settings(gates).get("result") != "PASS":
         raise ValueError("Checkpoint requires passing build gates")
-    core = read_settings(configuration)["core"]
-    if core not in ("scalar", "rvv", "vme"):
-        raise ValueError(f"Unknown core: {core}")
-
-    directory = cache_root / core
+    module = read_settings(configuration)["core_module"]
+    directory = cache_root / module
     directory.mkdir(parents=True, exist_ok=True)
     # Stage copies before replacing the previous successful reference
     with tempfile.TemporaryDirectory(prefix=".save-", dir=directory) as temporary:
@@ -31,7 +28,7 @@ def save_checkpoint(
         shutil.copyfile(configuration, staging / "latest.txt")
         os.replace(staging / "latest.txt", directory / "latest.txt")
         os.replace(staging / "latest.dcp", directory / "latest.dcp")
-    print(f"Saved {core} incremental reference: {directory / 'latest.dcp'}")
+    print(f"Saved {module} incremental reference: {directory / 'latest.dcp'}")
 
 
 def main() -> None:

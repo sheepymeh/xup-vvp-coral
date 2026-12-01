@@ -51,6 +51,7 @@ and memory-region ends.
 
 - Bazelisk or Bazel 9.1.0
 - CoralNPU source checkout at `../coralnpu` (tested against `15573b6929f587fa3ef51b4e4cc2017c850f7e3b`)
+- `--//:highmem` needs a CoralNPU checkout with the bench core `RvvCoreMiniHighmemAxi`
 - Vivado 2025.2
 - JTAG via Vivado hardware server
 - [XDMA reference driver](https://github.com/Xilinx/dma_ip_drivers)
@@ -83,12 +84,23 @@ Available build settings are
 | `--//:core` | `scalar`, `rvv`, `vme` | `rvv` |
 | `--//:pcie` | `none`, `gen2x4`, `gen3x16` | `gen2x4` |
 | `--//:ext_mem` | `bram`, `uram`, `dram` | `bram` |
-| `--//:memory_map` | Bazel label of a memory map YAML | Depends on `--//:ext_mem` |
+| `--//:memory_map` | Bazel label of a memory map YAML | Depends on `--//:ext_mem` and `--//:highmem` |
 | `--//:profile` | `debug`, `release` | `release` |
 | `--//:incremental` | `true`, `false` | `true` |
+| `--//:highmem` | `true`, `false` | `false` |
 
 Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug`,
-`release`, `uram`, and `dram`.
+`release`, `uram`, `dram`, and `highmem`.
+
+`--config=highmem` builds `RvvCoreMiniHighmemAxi` (1 MiB ITCM and DTCM, 13 programmable HPM
+counters with memory events, runtime TCM latency, DmaCore at CSR base + `0x2000`). Its external
+memory is URAM with
+[`config/memory_maps/highmem.yaml`](config/memory_maps/highmem.yaml) or the DIMM with
+[`config/memory_maps/highmem_dram.yaml`](config/memory_maps/highmem_dram.yaml), BRAM is too small:
+
+```sh
+bazel build //:build_bitstream --config=highmem --config=uram
+```
 
 <details>
 <summary><strong>Build stages</strong></summary>
@@ -108,8 +120,8 @@ Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug
 The bitstream build exposes `xup_coral.bit`, `xup_coral.ltx`,
 `xup_coral_routed.dcp`, reports, and the Vivado project in Bazel output groups.
 
-Incremental implementation uses the saved reference in
-`incremental/{scalar,rvv,vme}/latest.dcp`.
+Incremental implementation uses the saved reference of the core module in
+`incremental/<module>/latest.dcp`, e.g. `incremental/RvvCoreMiniAxi/latest.dcp`.
 Save a new checkpoint with `bazel run //:save_checkpoint`.
 
 </details>
@@ -121,6 +133,7 @@ Save a new checkpoint with `bazel run //:save_checkpoint`.
 | --- | --- | --- | --- |
 | `scalar` | `CoreMiniAxi` | 60 MHz | 0 |
 | `rvv` | `RvvCoreMiniAxi` | 40 MHz | 1 |
+| `rvv` with `--//:highmem` | `RvvCoreMiniHighmemAxi` | 40 MHz | 1 |
 | `vme` | `VmeCoreMiniAxi` | 30 MHz | 2 |
 
 RVV and VME use VLEN 128
@@ -132,7 +145,7 @@ RVV and VME use VLEN 128
 [`config/memory_maps/onchip.yaml`](config/memory_maps/onchip.yaml) generates
 address constants used by RTL, Tcl, and the generated firmware linker script.
 `--//:ext_mem=dram` selects [`config/memory_maps/dram.yaml`](config/memory_maps/dram.yaml)
-instead.
+instead, `--//:highmem` the `highmem` maps in the same folder.
 
 Use `--//:memory_map` to override, for example
 `--//:memory_map=//config:memory_maps/custom.yaml` for
@@ -166,13 +179,14 @@ which must not overlap other regions.
 <details>
 <summary><strong>Core CSR registers</strong></summary>
 
-Offsets relative to `0x00030000`:
+Offsets relative to the core CSR base, `0x00030000` or `0x00200000` with highmem:
 
 | Offset | Register | Definition |
 | --- | --- | --- |
 | `0x00` | Control | Bit 0 asserts reset, bit 1 gates the core clock. Reset value is `3` |
 | `0x04` | Start PC | Entry point used when starting the core |
 | `0x08` | Status | Bit 0 indicates halted; bit 1 indicates fatal fault |
+| `0x0c` | TCM latency | Highmem core only, extra ITCM cycles in bits [3:0], DTCM in [7:4] |
 
 The loader writes complete aligned 32-bit CSR words. It loads with control
 `3`, writes the start PC, then writes control `1` to ungate the clock while

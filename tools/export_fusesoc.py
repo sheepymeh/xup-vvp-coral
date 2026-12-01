@@ -70,11 +70,8 @@ def export(arguments: argparse.Namespace) -> None:
     )
     (generated / "core/rtl/dma.sv").write_text(dma_text)
 
-    core_module = {
-        "scalar": "CoreMiniAxi",
-        "rvv": "RvvCoreMiniAxi",
-        "vme": "VmeCoreMiniAxi",
-    }[arguments.core]
+    # coralnpu prod targets name their Verilog after the module
+    core_module = Path(arguments.rtl).stem
     (generated / "core_mini_axi.v").write_text(
         Path(arguments.core_binding).read_text().replace("__CORE_MODULE__", core_module)
     )

@@ -212,6 +212,11 @@ def _export_impl(ctx):
     args.add("--pcie", ctx.attr.pcie[BuildSettingInfo].value)
     args.add("--profile", ctx.attr.profile[BuildSettingInfo].value)
     args.add("--ext-mem", ctx.attr.ext_mem[BuildSettingInfo].value)
+    if ctx.attr.highmem[BuildSettingInfo].value:
+        if ctx.attr.core[BuildSettingInfo].value != "rvv":
+            fail("--//:highmem needs --//:core=rvv")
+        if ctx.attr.ext_mem[BuildSettingInfo].value == "bram":
+            fail("--//:highmem needs --//:ext_mem=uram or dram, its external memory exceeds BRAM")
     args.add("--package", ctx.label.package)
     args.add("--template", ctx.file.template.path)
     args.add("--board", ctx.file.board.path)
@@ -240,6 +245,7 @@ _export = rule(
         "pcie": attr.label(mandatory = True),
         "profile": attr.label(mandatory = True),
         "ext_mem": attr.label(mandatory = True),
+        "highmem": attr.label(mandatory = True),
         "board_sources": attr.label_list(allow_files = True),
         "board": attr.label(allow_single_file = True, mandatory = True),
         "upstream_sources": attr.label_list(allow_files = True),
@@ -263,6 +269,8 @@ def xup_fpga_targets(name):
         name = "memory_map_default",
         actual = select({
             ":ext_mem_dram": "//config:memory_maps/dram.yaml",
+            ":highmem_dram": "//config:memory_maps/highmem_dram.yaml",
+            ":highmem_uram": "//config:memory_maps/highmem.yaml",
             "//conditions:default": "//config:memory_maps/onchip.yaml",
         }),
     )
@@ -277,23 +285,37 @@ def xup_fpga_targets(name):
     string_flag(name = "ext_mem", build_setting_default = "bram", values = ["bram", "uram", "dram"])
     native.config_setting(name = "ext_mem_dram", flag_values = {":ext_mem": "dram"})
     bool_flag(name = "incremental", build_setting_default = True)
+
+    # 1 MiB ITCM and DTCM vector core
+    bool_flag(name = "highmem", build_setting_default = False)
+    for ext_mem in ["uram", "dram"]:
+        native.config_setting(name = "highmem_" + ext_mem, flag_values = {":highmem": "true", ":ext_mem": ext_mem})
     for kind in ["scalar", "rvv", "vme"]:
         native.config_setting(name = "core_" + kind, flag_values = {":core": kind})
+    native.config_setting(name = "core_rvv_highmem", flag_values = {":core": "rvv", ":highmem": "true"})
+
+    # coralnpu prod targets and incremental references are named after the core module
+    modules = {
+        ":core_scalar": "CoreMiniAxi",
+        ":core_rvv": "RvvCoreMiniAxi",
+        ":core_rvv_highmem": "RvvCoreMiniHighmemAxi",
+        ":core_vme": "VmeCoreMiniAxi",
+    }
+    for module in modules.values():
         native.filegroup(
-            name = kind + "_reference",
+            name = module + "_reference",
             srcs = native.glob([
                 # Outside build/, which .bazelignore hides from globs
-                "incremental/" + kind + "/latest.dcp",
-                "incremental/" + kind + "/latest.txt",
+                "incremental/" + module + "/latest.dcp",
+                "incremental/" + module + "/latest.txt",
             ], allow_empty = True),
         )
 
     native.filegroup(
         name = "production_axi",
         srcs = select({
-            ":core_rvv": ["@coralnpu_hw//hdl/chisel/src/coralnpu/prod:RvvCoreMiniAxi.sv", "@coralnpu_hw//hdl/chisel/src/coralnpu/prod:RvvCoreMiniAxi.zip"],
-            ":core_vme": ["@coralnpu_hw//hdl/chisel/src/coralnpu/prod:VmeCoreMiniAxi.sv", "@coralnpu_hw//hdl/chisel/src/coralnpu/prod:VmeCoreMiniAxi.zip"],
-            "//conditions:default": ["@coralnpu_hw//hdl/chisel/src/coralnpu/prod:CoreMiniAxi.sv", "@coralnpu_hw//hdl/chisel/src/coralnpu/prod:CoreMiniAxi.zip"],
+            setting: ["@coralnpu_hw//hdl/chisel/src/coralnpu/prod:" + module + suffix for suffix in [".sv", ".zip"]]
+            for setting, module in modules.items()
         }),
     )
 
@@ -333,6 +355,7 @@ def xup_fpga_targets(name):
         pcie = ":pcie",
         profile = ":profile",
         ext_mem = ":ext_mem",
+        highmem = ":highmem",
         board = "//config:board.yaml",
         board_sources = common_sources + dimm_sources + pcie_sources,
         upstream_sources = [
@@ -359,11 +382,7 @@ def xup_fpga_targets(name):
         name = "project_bitstream",
         synthesis = ":project_synth",
         incremental = ":incremental",
-        reference = select({
-            ":core_scalar": ":scalar_reference",
-            ":core_rvv": ":rvv_reference",
-            ":core_vme": ":vme_reference",
-        }),
+        reference = select({setting: ":" + module + "_reference" for setting, module in modules.items()}),
         scripts = [
             "tcl/implementation/macros.tcl",
             "tcl/implementation/run_implementation.tcl",

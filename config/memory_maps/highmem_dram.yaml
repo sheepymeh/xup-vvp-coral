@@ -1,0 +1,52 @@
+# --//:highmem with --//:ext_mem=dram: RvvCoreMiniHighmemAxi TCMs, 2 GiB DIMM window
+regions:
+  - name: itcm
+    base: 0x00000000
+    size: 0x00100000
+    loadable: true
+    executable: true
+
+  - name: dtcm
+    base: 0x00100000
+    size: 0x00100000
+    loadable: true
+    executable: false
+
+  - name: core_csr
+    base: 0x00200000
+    size: 0x00001000
+    loadable: false
+    executable: false
+
+  - name: shell
+    base: 0x40000000
+    size: 0x00010000
+    loadable: false
+    executable: false
+
+  - name: dma
+    base: 0x40050000
+    size: 0x00001000
+    loadable: false
+    executable: false
+
+  - name: external
+    base: 0x80000000
+    size: 0x80000000
+    loadable: true
+    executable: false
+
+shell_registers:
+  heartbeat: 0x0c
+  readiness: 0x10
+  features: 0x18
+  fault: 0x1c
+  extmem_delay: 0x20
+  extmem_counters: 0x40
+
+core_csr:
+  control_offset: 0x00
+  start_pc_offset: 0x04
+  status_offset: 0x08
+  reset_bit: 0
+  reset_value: 3

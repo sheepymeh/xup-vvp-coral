@@ -53,7 +53,7 @@ proc xup_implementation::finalize_synth {} {
 }
 
 proc xup_implementation::apply_incremental {} {
-    global xup_work_dir report_dir XUP_CORE_TYPE XUP_FPGA_PART XUP_FABRIC_HZ
+    global xup_work_dir report_dir XUP_CORE_MODULE XUP_FPGA_PART XUP_FABRIC_HZ
 
     set checkpoint [file join $xup_work_dir incremental latest.dcp]
     set configuration [file join $xup_work_dir incremental latest.txt]
@@ -70,7 +70,7 @@ proc xup_implementation::apply_incremental {} {
         }
     }
     close $stream
-    foreach {key expected} [list core $XUP_CORE_TYPE part $XUP_FPGA_PART vivado [version -short] fabric_hz $XUP_FABRIC_HZ] {
+    foreach {key expected} [list core_module $XUP_CORE_MODULE part $XUP_FPGA_PART vivado [version -short] fabric_hz $XUP_FABRIC_HZ] {
         if {![dict exists $settings $key] || [dict get $settings $key] ne $expected} {
             puts "XUP_INCREMENTAL full implementation, incompatible reference $key (expected $expected)"
             return

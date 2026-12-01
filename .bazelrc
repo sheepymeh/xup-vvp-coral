@@ -26,3 +26,4 @@ build:debug --//:profile=debug
 build:release --//:profile=release
 build:uram --//:ext_mem=uram
 build:dram --//:ext_mem=dram
+build:highmem --//:highmem
