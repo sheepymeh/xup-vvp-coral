@@ -116,7 +116,7 @@ Save a new checkpoint with `bazel run //:save_checkpoint`.
 | Core | RTL module | Fabric clock | Feature register bit |
 | --- | --- | --- | --- |
 | `scalar` | `CoreMiniAxi` | 60 MHz | 0 |
-| `rvv` | `RvvCoreMiniAxi` | 50 MHz | 1 |
+| `rvv` | `RvvCoreMiniAxi` | 40 MHz | 1 |
 | `vme` | `VmeCoreMiniAxi` | 30 MHz | 2 |
 
 RVV and VME use VLEN 128
