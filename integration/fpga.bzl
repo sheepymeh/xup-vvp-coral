@@ -282,8 +282,9 @@ def xup_fpga_targets(name):
         native.filegroup(
             name = kind + "_reference",
             srcs = native.glob([
-                "build/incremental/" + kind + "/latest.dcp",
-                "build/incremental/" + kind + "/latest.txt",
+                # Outside build/, which .bazelignore hides from globs
+                "incremental/" + kind + "/latest.dcp",
+                "incremental/" + kind + "/latest.txt",
             ], allow_empty = True),
         )
 

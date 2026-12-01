@@ -105,7 +105,7 @@ The bitstream build exposes `xup_coral.bit`, `xup_coral.ltx`,
 `xup_coral_routed.dcp`, reports, and the Vivado project in Bazel output groups.
 
 Incremental implementation uses the saved reference in
-`build/incremental/{scalar,rvv,vme}/latest.dcp`.
+`incremental/{scalar,rvv,vme}/latest.dcp`.
 Save a new checkpoint with `bazel run //:save_checkpoint`.
 
 </details>

@@ -44,9 +44,7 @@ def main() -> None:
         type=Path,
         default=workspace / "bazel-bin/build_bitstream",
     )
-    parser.add_argument(
-        "--cache-root", type=Path, default=workspace / "build/incremental"
-    )
+    parser.add_argument("--cache-root", type=Path, default=workspace / "incremental")
     arguments = parser.parse_args()
     artifacts = caller / arguments.artifacts.expanduser()
     save_checkpoint(
