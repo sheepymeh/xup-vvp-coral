@@ -70,6 +70,7 @@ set_property -dict [list \
 create_bd_cell -type module -reference axi_mem_delay extmem_delay
 connect_bd_intf_net [get_bd_intf_pins extmem_interconnect/M00_AXI] [get_bd_intf_pins extmem_delay/S_AXI]
 connect_bd_net [get_bd_pins status/extmem_delay] [get_bd_pins extmem_delay/delay]
+connect_bd_net [get_bd_pins status/extmem_rate] [get_bd_pins extmem_delay/rate]
 connect_bd_net [get_bd_pins extmem_delay/active_delay] [get_bd_pins status/extmem_active_delay]
 connect_bd_net [get_bd_pins extmem_delay/counters] [get_bd_pins status/extmem_counters]
 set bank_count [llength $XUP_EXTMEM_BANKS]

@@ -1,6 +1,6 @@
 `timescale 1ns/1ps
 `include "../generated/memory_map.svh"
-// AXI4-Lite status slave. Only the external memory delay is writable
+// AXI4-Lite status slave. Only the external memory delay and rate are writable
 module status_regs #(
     parameter [31:0] FEATURES = 32'd1
 ) (
@@ -17,6 +17,8 @@ module status_regs #(
     // Delay in force, it follows extmem_delay once external traffic is idle
     input wire [7:0] extmem_active_delay,
     output reg [7:0] extmem_delay,
+    // Bits per cycle, 0 disables
+    output reg [15:0] extmem_rate,
     (* X_INTERFACE_INFO = "xilinx.com:interface:aximm:1.0 S_AXI AWADDR",
        X_INTERFACE_PARAMETER = "PROTOCOL AXI4LITE, DATA_WIDTH 32, ADDR_WIDTH 16, READ_WRITE_MODE READ_WRITE, HAS_BURST 0, HAS_LOCK 0, HAS_CACHE 0, HAS_REGION 0, HAS_QOS 0, SUPPORTS_NARROW_BURST 0, NUM_READ_OUTSTANDING 1, NUM_WRITE_OUTSTANDING 1" *)
     input wire [15:0] s_axi_awaddr,
@@ -42,8 +44,8 @@ module status_regs #(
     reg [31:0] heartbeat;
     reg aw_pending, w_pending;
     reg [15:0] write_addr;
-    reg [7:0] write_data;
-    reg write_byte0;
+    reg [15:0] write_data;
+    reg [1:0] write_strb;
     reg [1:0] write_resp;
     reg [31:0] counter_high;
     assign s_axi_awready = aresetn && !aw_pending && !s_axi_bvalid;
@@ -60,10 +62,11 @@ module status_regs #(
             aw_pending <= 1'b0;
             w_pending <= 1'b0;
             write_addr <= 16'd0;
-            write_data <= 8'd0;
-            write_byte0 <= 1'b0;
+            write_data <= 16'd0;
+            write_strb <= 2'd0;
             write_resp <= 2'b00;
             extmem_delay <= 8'd0;
+            extmem_rate <= 16'd0;
             s_axi_bvalid <= 1'b0;
             s_axi_rvalid <= 1'b0;
             s_axi_rdata <= 32'd0;
@@ -78,15 +81,20 @@ module status_regs #(
             end
             if (s_axi_wvalid && s_axi_wready) begin
                 w_pending <= 1'b1;
-                write_data <= s_axi_wdata[7:0];
-                write_byte0 <= s_axi_wstrb[0];
+                write_data <= s_axi_wdata[15:0];
+                write_strb <= s_axi_wstrb[1:0];
             end
             if (aw_pending && w_pending && !s_axi_bvalid) begin
                 aw_pending <= 1'b0;
                 w_pending <= 1'b0;
                 s_axi_bvalid <= 1'b1;
                 if ({16'd0, write_addr} == `XUP_SHELL_EXTMEM_DELAY_OFFSET) begin
-                    if (write_byte0) extmem_delay <= write_data;
+                    if (write_strb[0]) extmem_delay <= write_data[7:0];
+                    write_resp <= 2'b00;
+                end
+                else if ({16'd0, write_addr} == `XUP_SHELL_EXTMEM_RATE_OFFSET) begin
+                    if (write_strb[0]) extmem_rate[7:0] <= write_data[7:0];
+                    if (write_strb[1]) extmem_rate[15:8] <= write_data[15:8];
                     write_resp <= 2'b00;
                 end
                 else write_resp <= 2'b10; // SLVERR: other registers are read-only
@@ -104,6 +112,7 @@ module status_regs #(
                     `XUP_SHELL_FAULT_OFFSET: s_axi_rdata <= {31'd0, core_fault};
                     // Requested delay in [7:0], delay in force in [15:8]
                     `XUP_SHELL_EXTMEM_DELAY_OFFSET: s_axi_rdata <= {16'd0, extmem_active_delay, extmem_delay};
+                    `XUP_SHELL_EXTMEM_RATE_OFFSET: s_axi_rdata <= {16'd0, extmem_rate};
                     // Read zero for unused addresses, since XDMA reads cover neighboring words.
                     // A low word latches its high word, so a low then high read is one snapshot
                     default: begin

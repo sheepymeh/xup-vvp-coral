@@ -44,6 +44,7 @@ SHELL_REGISTERS = {
     "features": 4,
     "fault": 4,
     "extmem_delay": 4,
+    "extmem_rate": 4,
     "extmem_counters": 64,
 }
 

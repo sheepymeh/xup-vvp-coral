@@ -1,0 +1,17 @@
+load("@coralnpu_hw//rules:coco_tb.bzl", "verilator_cocotb_model", "verilator_cocotb_test")
+
+verilator_cocotb_model(
+    name = "beat_limiter_model",
+    hdl_toplevel = "beat_limiter",
+    verilog_source = "//:rtl/beat_limiter.v",
+    vlt_tpl = "ports.vlt.tpl",
+)
+
+verilator_cocotb_test(
+    name = "beat_limiter_test",
+    size = "small",
+    hdl_toplevel = "beat_limiter",
+    model = ":beat_limiter_model",
+    test_module = ["test_beat_limiter.py"],
+    waves = False,
+)

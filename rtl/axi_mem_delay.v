@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// External memory latency model and traffic monitor
+// External memory latency and bandwidth model and traffic monitor
 // Holds each read address and write response for `delay` cycles, so latency grows while
 // outstanding requests still overlap. FIFO latency sets a floor of a few cycles under nonzero delays
 // A new `delay` applies once nothing is held or mid-handshake, so switching never strands an
@@ -17,6 +17,7 @@ module axi_mem_delay #(
     input wire aresetn,
     input wire [7:0] delay,
     output reg [7:0] active_delay,
+    input wire [15:0] rate,
     // Packed 64-bit counters, cycles in [63:0], see `assign counters` for the order
     output wire [511:0] counters,
 
@@ -175,7 +176,20 @@ module axi_mem_delay #(
     reg [COUNT_WIDTH-1:0] ar_count, b_count;
     wire bypass = active_delay == 8'd0;
 
-    // Write address/data pass straight through, only the response waits
+    wire read_grant, write_grant;
+    beat_limiter limiter (
+        .clk(aclk),
+        .resetn(aresetn),
+        .rate(rate),
+        .read_valid(m_axi_rvalid),
+        .write_valid(s_axi_wvalid),
+        .read_grant(read_grant),
+        .write_grant(write_grant),
+        .read_fire(s_axi_rvalid && s_axi_rready),
+        .write_fire(m_axi_wvalid && m_axi_wready)
+    );
+
+    // Only the response waits, data beats wait for the bandwidth limit
     assign m_axi_awid = s_axi_awid;
     assign m_axi_awaddr = s_axi_awaddr;
     assign m_axi_awlen = s_axi_awlen;
@@ -189,14 +203,14 @@ module axi_mem_delay #(
     assign m_axi_wdata = s_axi_wdata;
     assign m_axi_wstrb = s_axi_wstrb;
     assign m_axi_wlast = s_axi_wlast;
-    assign m_axi_wvalid = s_axi_wvalid;
-    assign s_axi_wready = m_axi_wready;
+    assign m_axi_wvalid = s_axi_wvalid && write_grant;
+    assign s_axi_wready = m_axi_wready && write_grant;
     assign s_axi_rid = m_axi_rid;
     assign s_axi_rdata = m_axi_rdata;
     assign s_axi_rresp = m_axi_rresp;
     assign s_axi_rlast = m_axi_rlast;
-    assign s_axi_rvalid = m_axi_rvalid;
-    assign m_axi_rready = s_axi_rready;
+    assign s_axi_rvalid = m_axi_rvalid && read_grant;
+    assign m_axi_rready = s_axi_rready && read_grant;
 
     // Stamp entries on entry, release once `delay` cycles have passed
     wire ar_full, ar_empty, b_full, b_empty;
