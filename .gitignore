@@ -13,4 +13,5 @@ __pycache__/
 /results/
 /xvlog.pb
 /bazel-*
+/MODULE.bazel.lock
 /.metals/

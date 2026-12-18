@@ -1,6 +1,8 @@
 # Upstream dependencies still need Bazel 9 rule autoloads
 common --incompatible_autoload_externally=+@rules_cc,+@rules_shell,+@rules_python,+@com_google_protobuf
 common --noincompatible_disallow_empty_glob
+# coralnpu_hw is a local path, its extension digests follow whatever ../coralnpu has checked out
+common --lockfile_mode=off
 
 # CoralNPU's rc is not inherited; maintain host requirements here
 build --conlyopt=-std=gnu11
