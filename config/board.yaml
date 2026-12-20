@@ -1,9 +1,10 @@
 fpga_part: xcvu13p-figd2104-2-e
 reference_hz: 100000000
 dimm_refclk_hz: 100000000
-fabric_hz: 40000000
+rvv_fabric_hz: 40000000
 scalar_fabric_hz: 60000000
 vme_fabric_hz: 30000000
 synthesis_jobs: 4
 implementation_jobs: 8
+ip_synthesis_jobs: 8  # Out-of-context IP runs
 dimm_part: UDIMM4G1R-2400

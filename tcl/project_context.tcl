@@ -8,10 +8,12 @@ source [file join $root_dir generated memory_map.tcl]
 # RVV/VME cores both include RVV
 set XUP_RVV_ENABLED [expr {$XUP_CORE_TYPE ne "scalar"}]
 set XUP_VME_ENABLED [expr {$XUP_CORE_TYPE eq "vme"}]
-if {$XUP_CORE_TYPE eq "scalar"} {
-    set XUP_FABRIC_HZ $XUP_SCALAR_FABRIC_HZ
-} elseif {$XUP_VME_ENABLED} {
-    set XUP_FABRIC_HZ $XUP_VME_FABRIC_HZ
+# Core cell's synthesis run
+set XUP_CORE_SYNTH_RUN core_bd_core_0_synth_1
+switch -- $XUP_CORE_TYPE {
+    scalar { set XUP_FABRIC_HZ $XUP_SCALAR_FABRIC_HZ }
+    rvv { set XUP_FABRIC_HZ $XUP_RVV_FABRIC_HZ }
+    vme { set XUP_FABRIC_HZ $XUP_VME_FABRIC_HZ }
 }
 
 set XUP_PCIE_ENABLED [expr {$XUP_PCIE ne "none"}]

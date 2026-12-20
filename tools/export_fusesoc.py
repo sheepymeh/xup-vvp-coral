@@ -14,10 +14,11 @@ class BoardConfig(TypedDict):
     fpga_part: str
     reference_hz: int
     dimm_refclk_hz: int
-    fabric_hz: int
+    rvv_fabric_hz: int
     scalar_fabric_hz: int
     vme_fabric_hz: int
     synthesis_jobs: int
+    ip_synthesis_jobs: int
     implementation_jobs: int
     dimm_part: str
 
@@ -82,6 +83,7 @@ def export(arguments: argparse.Namespace) -> None:
         f"set XUP_PCIE {arguments.pcie}\n"
         f"set XUP_BUILD_PROFILE {arguments.profile}\n"
         f"set XUP_EXT_MEM {arguments.ext_mem}\n"
+        f"set XUP_IP_CACHE {{{arguments.ip_cache}}}\n"
     )
 
     board = cast(BoardConfig, yaml.safe_load(Path(arguments.board).read_text()))
@@ -104,7 +106,7 @@ def export(arguments: argparse.Namespace) -> None:
 
     frequency = {
         "scalar": board["scalar_fabric_hz"],
-        "rvv": board["fabric_hz"],
+        "rvv": board["rvv_fabric_hz"],
         "vme": board["vme_fabric_hz"],
     }[arguments.core]
     board_core["parameters"]["ClockFrequencyMhz"]["default"] = frequency // 1000000
@@ -169,6 +171,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--pcie", choices=("none", "gen2x4", "gen3x16"), required=True)
     parser.add_argument("--profile", choices=("debug", "release"), default="release")
     parser.add_argument("--ext-mem", choices=("bram", "uram", "dram"), required=True)
+    parser.add_argument("--ip-cache", default="")
     parser.add_argument("--board-source", action="append", default=[])
     parser.add_argument("--upstream-root", required=True)
     parser.add_argument("--upstream-source", action="append", default=[])

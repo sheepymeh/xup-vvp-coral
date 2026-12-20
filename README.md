@@ -92,6 +92,7 @@ Available build settings are
 | `--//:dma` | `true`, `false` | `false` |
 | `--//:hpm` | `true`, `false` | `false` |
 | `--//:tcm_latency` | `true`, `false` | `false` |
+| `--//:ip_cache` | Shared Xilinx IP synthesis dir, absolute or under `~`, leave empty to disable | `~/.cache/xup-vvp-coral/ip-cache` |
 
 Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug`,
 `release`, `uram`, `dram`, `highmem`, `dma`, `hpm`, and `tcm_latency`.

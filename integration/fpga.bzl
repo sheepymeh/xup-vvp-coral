@@ -1,7 +1,7 @@
 """Build XUP configurations with FuseSoC/Edalize Flow API"""
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo", "bool_flag", "string_flag")
-load("@nonhermetic//:env.bzl", "BIN_PATHS", "ENV")
+load("@nonhermetic//:env.bzl", "BIN_PATHS", "ENV", "HOME")
 load(":cores.bzl", "CORE_FEATURES", "core_variants")
 
 _SYSTEM = "bittware_xup_vvp_coral_0.1"
@@ -63,15 +63,20 @@ cores="$PWD/$3"
 phase="$4"
 elaborate="$PWD/$5"
 export HOME="$project/.vivado-home"
-mkdir -p "$HOME"
+# Every Vivado process, IP runs included, sources Vivado_init.tcl from XILINX_PATH
+export XILINX_PATH="$project/.vivado-init"
+mkdir -p "$XILINX_PATH/scripts"
+echo "source $project/synth/src/%s/sources/tcl/synthesis/threads.tcl" > "$XILINX_PATH/scripts/Vivado_init.tcl"
 "$fusesoc" --cores-root="$cores" run --target=synth --setup --build-root="$(dirname "$project")" bittware:xup_vvp:coral:0.1
 cd "$project/synth"
 if [ "$phase" = synth ]; then
+    make %s.xpr
+    vivado -mode batch -notrace -nojournal -source src/%s/sources/tcl/synthesis/ip_runs.tcl %s.xpr
     exec make synth
 else
     exec vivado -mode batch -notrace -nojournal -source "$elaborate"
 fi
-""",
+""" % ((_SYSTEM,) * 4),
         arguments = [project.path, ctx.executable.fusesoc.path, ctx.files.sources[0].path, ctx.attr.phase, elaborate.path],
         inputs = ctx.files.sources + [elaborate],
         tools = [ctx.attr.fusesoc[DefaultInfo].files_to_run],
@@ -213,6 +218,12 @@ def _export_impl(ctx):
     args.add("--pcie", ctx.attr.pcie[BuildSettingInfo].value)
     args.add("--profile", ctx.attr.profile[BuildSettingInfo].value)
     args.add("--ext-mem", ctx.attr.ext_mem[BuildSettingInfo].value)
+    ip_cache = ctx.attr.ip_cache[BuildSettingInfo].value
+    if ip_cache.startswith("~/"):
+        ip_cache = HOME + ip_cache[1:]
+    if ip_cache and not ip_cache.startswith("/"):
+        fail("--//:ip_cache must be absolute or start with ~/")
+    args.add("--ip-cache", ip_cache)
     if ctx.attr.highmem[BuildSettingInfo].value and ctx.attr.ext_mem[BuildSettingInfo].value == "bram":
         fail("--//:highmem needs --//:ext_mem=uram or dram, its external memory exceeds BRAM")
     args.add("--package", ctx.label.package)
@@ -244,6 +255,7 @@ _export = rule(
         "profile": attr.label(mandatory = True),
         "ext_mem": attr.label(mandatory = True),
         "highmem": attr.label(mandatory = True),
+        "ip_cache": attr.label(mandatory = True),
         "board_sources": attr.label_list(allow_files = True),
         "board": attr.label(allow_single_file = True, mandatory = True),
         "upstream_sources": attr.label_list(allow_files = True),
@@ -283,6 +295,9 @@ def xup_fpga_targets(name):
     string_flag(name = "ext_mem", build_setting_default = "bram", values = ["bram", "uram", "dram"])
     native.config_setting(name = "ext_mem_dram", flag_values = {":ext_mem": "dram"})
     bool_flag(name = "incremental", build_setting_default = True)
+
+    # Shared out-of-context IP checkpoints, empty disables
+    string_flag(name = "ip_cache", build_setting_default = "~/.cache/xup-vvp-coral/ip-cache")
 
     # 1 MiB ITCM and DTCM vector core
     bool_flag(name = "highmem", build_setting_default = False)
@@ -359,6 +374,7 @@ def xup_fpga_targets(name):
         profile = ":profile",
         ext_mem = ":ext_mem",
         highmem = ":highmem",
+        ip_cache = ":ip_cache",
         board = "//config:board.yaml",
         board_sources = common_sources + dimm_sources + pcie_sources,
         upstream_sources = [

@@ -14,9 +14,8 @@ set_property -dict [list \
     CONFIG.M_AXI_ADDR_WIDTH 32 \
     CONFIG.M_AXI_ID_WIDTH 1 \
 ] [get_ips {core_jtag_axi}]
-# Keep RTL available for synthesis/elaboration
-set_property generate_synth_checkpoint false [get_files {*/core_jtag_axi.xci}]
 generate_target all [get_ips {core_jtag_axi}]
+create_ip_runs [get_ips {core_jtag_axi}]
 update_compile_order -fileset sources_1
 
 if {$XUP_EXT_MEM eq "dram"} {

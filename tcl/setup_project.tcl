@@ -16,9 +16,6 @@ set_property include_dirs [list [file join $root_dir generated]] [current_filese
 # Register generated SystemVerilog header for block-design parsing
 add_files -norecurse [file join $root_dir generated memory_map.svh]
 
-set_param general.maxThreads $XUP_SYNTHESIS_JOBS
-set_param synth.maxThreads $XUP_SYNTHESIS_JOBS
-
 if {$XUP_EXT_MEM eq "dram"} {
     # OOC module pins appear after linking
     set dimm_timing [get_files -quiet *dimm_timing.xdc]
@@ -33,10 +30,20 @@ set pending_gate [open [file join $report_dir build_gates.txt] w]
 puts $pending_gate "result=NOT_RUN"
 close $pending_gate
 
+# IP runs created afterwards look up and fill the cache
+if {$XUP_IP_CACHE ne ""} {
+    file mkdir $XUP_IP_CACHE
+    config_ip_cache -use_cache_location $XUP_IP_CACHE
+}
+
 # Add core design/synthesis hook
 source [file join $root_dir tcl setup create_core_design.tcl]
 set_property top xup_core_top [current_fileset]
 update_compile_order -fileset sources_1
+if {$XUP_VME_ENABLED} {
+    # Flattening the VME core runs out of memory at 62 GB
+    set_property STEPS.SYNTH_DESIGN.ARGS.FLATTEN_HIERARCHY none [get_runs $XUP_CORE_SYNTH_RUN]
+}
 set_property STEPS.SYNTH_DESIGN.TCL.POST [file join $root_dir tcl synthesis synthesis.tcl] [get_runs {synth_1}]
 if {$XUP_BUILD_PROFILE eq "debug"} {
     set_property STRATEGY Flow_RuntimeOptimized [get_runs {synth_1}]

@@ -190,8 +190,10 @@ foreach memory_bank $extmem_banks {
 validate_bd_design
 save_bd_design
 set bd_file [get_files -quiet */core_bd.bd]
-# Expose generated IP RTL to shared build-rule elaboration
-set_property synth_checkpoint_mode None $bd_file
+# Out-of-context IP synthesis, synth_1 links prebuilt netlists
+# Synthesizing VME, DDR4 and PCIe gen2x4 in one run exceeds 64 GB of memory
+set_property synth_checkpoint_mode Hierarchical $bd_file
 generate_target all $bd_file
+create_ip_runs $bd_file
 set wrappers [make_wrapper -files $bd_file -top]
 add_files -norecurse $wrappers

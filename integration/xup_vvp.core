@@ -31,6 +31,8 @@ filesets:
       - sources/tcl/setup/create_core_design.tcl
       - sources/tcl/setup/create_core_bd.tcl
       - sources/tcl/setup/create_jtag_fabric.tcl
+      - sources/tcl/synthesis/threads.tcl
+      - sources/tcl/synthesis/ip_runs.tcl
       - sources/tcl/synthesis/synthesis.tcl
       - sources/upstream/fpga/check_pin_assignments.tcl
     file_type: user
