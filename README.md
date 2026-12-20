@@ -50,7 +50,7 @@ and memory-region ends.
 ## Requirements
 
 - Bazelisk or Bazel 9.1.0
-- CoralNPU source checkout at `../coralnpu` (tested against `15573b6929f587fa3ef51b4e4cc2017c850f7e3b`)
+- CoralNPU source checkout at `../coralnpu`
 - `--//:hpm` and `--//:tcm_latency` need a CoralNPU checkout with programmable HPM counters, HPM
   events and runtime TCM latency
 - Vivado 2025.2
