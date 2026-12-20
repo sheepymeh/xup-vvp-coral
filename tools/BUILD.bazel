@@ -111,6 +111,21 @@ py_library(
     ],
 )
 
+py_library(
+    name = "xup_fixture",
+    srcs = ["xup_fixture.py"],
+    imports = [".."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":card_controller",
+        ":memory_model",
+        "@coralnpu_hw//coralnpu_test_utils/coralflow",
+        "@coralnpu_hw//coralnpu_test_utils/sim_backends:fpga_test_fixture",
+    ],
+)
+
+exports_files(["coralflow.py"])
+
 py_binary(
     name = "program",
     srcs = ["jtag_program.py"],

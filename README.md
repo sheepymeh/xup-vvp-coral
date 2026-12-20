@@ -444,3 +444,23 @@ To stop execution and hold the core in reset with its clock gated:
 ```sh
 bazel run //:stop
 ```
+
+## CoralFlow
+
+[`tools/card_controller.py`](tools/card_controller.py) implements the transfer and control methods
+CoralFlow's `FpgaTestFixture` calls on the Nexus board's FTDI SPI master, and
+[`tools/xup_fixture.py`](tools/xup_fixture.py) wraps it as `XupFixture`, so CoralFlow tests run on
+the card unchanged. It takes CoralFlow's AXI bus fixture arguments within what the shell
+models: equal read and write delays, `ext_bus_width_bits` for the external rate, no `max_tx`.
+Tests take CoralFlow's `--lowmem` on lowmem images, and `--transport` and `--device` like the
+commands above. `--memory-model <profile>` and `--core-mhz <MHz>` (default 1000) apply a
+[memory model](config/memory_models), a delay or bus width the test passes overrides the model's.
+
+[`integration/coralflow.bzl`](integration/coralflow.bzl) wraps the `nexus_fpga` target of an
+upstream `coralflow_test` in a public package, [`tests/coralflow`](tests/coralflow/BUILD.bazel)
+lists the highmem ones:
+
+```sh
+bazel run //tests/coralflow:rvv_matmul
+bazel run //tests/coralflow:conv -- --testcase=<testcase> --transport jtag
+```

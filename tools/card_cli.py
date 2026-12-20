@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from tools.card_controller import FAULT, HALTED, Transport, open_card
+from tools.card_controller import FAULT, HALTED, add_card_args, open_card
 from tools.host_env import resolve_input_path
 
 
@@ -36,13 +36,7 @@ def main() -> None:
         ("status", "Decode shell and core status"),
     ):
         parser = commands.add_parser(command, help=help_text)
-        parser.add_argument(
-            "--transport",
-            type=Transport,
-            choices=list(Transport),
-            help="default is XDMA when the image exposes it, else JTAG",
-        )
-        parser.add_argument("--device", default="/dev/xdma0", help="XDMA device prefix")
+        add_card_args(parser)
         if command in ("load", "run"):
             parser.add_argument("elf", type=Path)
     args = cli.parse_args()

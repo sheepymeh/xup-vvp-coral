@@ -1,5 +1,6 @@
 """Load, start, stop and inspect CoralNPU on the XUP-VVP card over XDMA or JTAG"""
 
+import argparse
 import time
 from collections.abc import Mapping
 from enum import StrEnum
@@ -201,3 +202,13 @@ def open_card(
                 hardware or hardware_config(), memory_map, log or log_path("jtag")
             )
     return CardController(bus, core_map)
+
+
+def add_card_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--transport",
+        type=Transport,
+        choices=list(Transport),
+        help="default is XDMA when the image exposes it, else JTAG",
+    )
+    parser.add_argument("--device", default="/dev/xdma0", help="XDMA device prefix")

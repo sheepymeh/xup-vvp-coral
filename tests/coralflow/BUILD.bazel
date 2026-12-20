@@ -1,0 +1,59 @@
+load("//integration:coralflow.bzl", "xup_coralflow_test")
+
+# Upstream highmem CoralFlow tests, bazel run //tests/coralflow:<name>
+UPSTREAM_TESTS = {
+    "conv": ("//sw/opt/litert-micro/test:conv_sim_test", "conv_test.py"),
+    "max_pool": ("//sw/opt/litert-micro/test:max_pool_sim_test", "max_pool_test.py"),
+    "rvv_flashattention": (
+        "//tests/cocotb/rvv/ml_ops/gemma_kernels:rvv_flashattention_cocotb_test",
+        "cocotb_tests/rvv_flashattention_cocotb_test.py",
+    ),
+    "rvv_int8_matmul": (
+        "//tests/cocotb/rvv/ml_ops/gemma_kernels:rvv_int8_matmul_test",
+        "cocotb_tests/rvv_int8_matmul_cocotb_test.py",
+    ),
+    "rvv_matmul": (
+        "//tests/cocotb/rvv/ml_ops/gemma_kernels:rvv_matmul_cocotb_test",
+        "cocotb_tests/rvv_matmul_cocotb_test.py",
+    ),
+    "rvv_residual_add": (
+        "//tests/cocotb/rvv/ml_ops/gemma_kernels:rvv_residual_add_cocotb_test",
+        "cocotb_tests/rvv_residual_add_cocotb_test.py",
+    ),
+    "rvv_rms_norm": (
+        "//tests/cocotb/rvv/ml_ops/gemma_kernels:rvv_rms_norm_cocotb_test",
+        "cocotb_tests/rvv_rms_norm_cocotb_test.py",
+    ),
+    "rvv_tanh_gelu_mul": (
+        "//tests/cocotb/rvv/ml_ops/gemma_kernels:rvv_tanh_gelu_mul_cocotb_test",
+        "cocotb_tests/rvv_tanh_gelu_mul_cocotb_test.py",
+    ),
+}
+
+# sw/opt kernel_test targets, sharing a main that runs <test>_elf.elf
+KERNEL_TESTS = {
+    "add": "//sw/opt/litert-micro/test:add_test",
+    "vme_conv": "//sw/opt/vme/test:conv_test",
+    "vme_depthwise_conv": "//sw/opt/vme/test:depthwise_conv_test",
+    "vme_fully_connected": "//sw/opt/vme/test:fully_connected_test",
+    "vme_gemm": "//sw/opt/vme/test:gemm_test",
+}
+
+[
+    xup_coralflow_test(
+        name = name,
+        src = src,
+        test = "@coralnpu_hw" + test,
+    )
+    for name, (test, src) in UPSTREAM_TESTS.items()
+]
+
+[
+    xup_coralflow_test(
+        name = name,
+        src = "//sw/opt/test:kernel_test.py",
+        elf = test.split(":")[1] + "_elf.elf",
+        test = "@coralnpu_hw" + test,
+    )
+    for name, test in KERNEL_TESTS.items()
+]
