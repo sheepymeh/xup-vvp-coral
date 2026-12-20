@@ -11,3 +11,8 @@ filegroup(
     name = "dimm_parts",
     srcs = glob(["dimm_parts/*.csv"]),
 )
+
+filegroup(
+    name = "memory_models",
+    srcs = glob(["memory_models/*.yaml"]),
+)

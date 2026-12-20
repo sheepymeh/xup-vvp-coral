@@ -1,0 +1,8 @@
+# DDR3-1600K on a 64-bit DIMM, JEDEC 11-11-11 at 1.25 ns
+# latency_ns: 3 * 11 * 1.25 ns = 41 ns, plus 15 ns
+latency_ns: 56
+mts: 1600
+bus_bits: 64
+efficiency: 0.85
+itcm_cycles: 1
+dtcm_cycles: 1

@@ -1,0 +1,12 @@
+# QSPI PSRAM 64 Mbit, 133 MHz max, quad SDR, e.g. APS6404L-3SQR
+# latency_ns: quad read in QPI mode takes 2 command + 6 address + 6 wait clocks before data,
+#   14 clocks * 7.5 ns = 105 ns, no controller overhead assumed
+# mts, bus_bits: 133 MHz clock, 4 data pins, 1 transfer per clock
+# efficiency: a 16-byte beat is 32 data clocks behind the 14 clocks above if each beat is its
+#   own transaction, 32 / (32 + 14) = 0.7
+latency_ns: 105
+mts: 133
+bus_bits: 4
+efficiency: 0.7
+itcm_cycles: 1
+dtcm_cycles: 1

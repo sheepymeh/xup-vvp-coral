@@ -1,6 +1,6 @@
 """Bazel adapters for building/accessing FPGA hardware"""
 
-load("@rules_python//python:defs.bzl", "py_binary", "py_library")
+load("@rules_python//python:defs.bzl", "py_binary", "py_library", "py_test")
 
 package(default_visibility = ["//visibility:private"])
 
@@ -63,6 +63,27 @@ py_library(
     deps = [
         ":elf_image",
         ":host",
+    ],
+)
+
+py_library(
+    name = "memory_model",
+    srcs = ["memory_model.py"],
+    data = ["//config:memory_models"],
+    imports = [".."],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":host",
+        "@coralnpu_pip_deps_pyyaml//:pkg",
+    ],
+)
+
+py_test(
+    name = "memory_model_test",
+    srcs = ["memory_model_test.py"],
+    deps = [
+        ":memory_model",
+        "@coralnpu_pip_deps_pytest//:pkg",
     ],
 )
 

@@ -1,0 +1,8 @@
+# DDR4-2400R on a 64-bit DIMM, JEDEC 16-16-16 at 0.833 ns
+# latency_ns: 3 * 16 * 0.833 ns = 40 ns, plus 15 ns
+latency_ns: 55
+mts: 2400
+bus_bits: 64
+efficiency: 0.85
+itcm_cycles: 1
+dtcm_cycles: 1

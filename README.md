@@ -239,6 +239,25 @@ bus, and reads and writes take turns when both wait.
 
 The bus moves at most 128 bits per cycle, so any rate from `128` up never limits.
 
+[`config/memory_models`](config/memory_models) holds profiles (`psram`, `ddr3-1600`, `ddr4-2400`,
+`lpddr4-4266`) with latency, transfer rate, bus width and efficiency, each file explains its
+values. `tools.memory_model` converts one for the core clock a fabric cycle stands in for,
+`--core-mhz` in CoralFlow tests. It defaults to 1000, a 1 GHz ASIC core, and the numbers below
+assume it unless stated:
+
+```text
+delay = round(latency_ns * core_mhz / 1000)
+rate  = min(128, round(mts * bus_bits * efficiency / core_mhz))
+```
+
+DDR4-2400 behind a 1600 MHz core gives `55 * 1.6 = 88` cycles and
+`2400 * 64 * 0.85 / 1600 = 82` bits per cycle. At 1 GHz the rate is 131, capped to 128 so reads
+and writes share one beat per cycle. For the DRAM profiles, `latency_ns` is a row miss (tRP +
+tRCD + CL) plus 15 ns assumed for controller and PHY, and `efficiency` is an assumed 0.85 for
+sequential traffic after refresh and bank stalls, neither is measured. The conversion rejects a
+delay above 255 and a bandwidth below 1 bit per cycle, such as PSRAM behind a 1 GHz core. A profile
+also sets ITCM and DTCM latency to 1 on highmem cores.
+
 The counters run from fabric reset and observe the managers' side, so they include the delay and
 every manager. A read is open from address accept to its last data beat, a write from address
 accept to its response, write data sent ahead of the address is not counted. Occupancy sums the

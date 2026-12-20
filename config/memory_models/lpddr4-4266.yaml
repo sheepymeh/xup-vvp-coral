@@ -1,0 +1,8 @@
+# LPDDR4-4266 as a 32-bit interface, two x16 channels as in a typical SoC package, JEDEC timings
+# latency_ns: tRPpb 18 ns + tRCD 18 ns + RL 36 * 0.469 ns = 53 ns, plus 15 ns
+latency_ns: 68
+mts: 4266
+bus_bits: 32
+efficiency: 0.85
+itcm_cycles: 1
+dtcm_cycles: 1
