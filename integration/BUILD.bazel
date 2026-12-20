@@ -1,7 +1,3 @@
 package(default_visibility = ["//visibility:public"])
 
-exports_files([
-    "fpga.bzl",
-    "firmware.bzl",
-    "xup_vvp.core",
-])
+exports_files(["xup_vvp.core"])

@@ -354,12 +354,11 @@ access ITCM, DTCM and external memory through the board AXI fabric.
 ```sh
 bazel build //hdl/chisel:DmaAxi.sv
 bazel test //tests/dma:dma_axi_test --jobs=4
-bazel build --config=scalar --config=jtag //:build_bitstream //firmware:dma_copy_test.elf
 ```
 
 ## Firmware build
 
-`integration/firmware.bzl` provides the linker `xup_firmware_binary`, which
+`integration/firmware.bzl` provides the `xup_firmware_binary` macro, which
 links the upstream CoralNPU CRT and generates a linker script from the memory map.
 
 The linker reserves a stack in DTCM (default 2 KiB) and maps external
@@ -368,7 +367,7 @@ data sections into the configured external window.
 The loader writes file-backed segments and clears external BSS, verifying each
 transfer by readback. CRT clears TCM BSS at startup, heap and stack are not cleared.
 
-Add the application source and target to `firmware/`. For example:
+Put the application source and its `BUILD.bazel` in a new package, such as `firmware/`:
 
 ```c
 int main(void) {
@@ -400,7 +399,7 @@ xup_firmware_binary(
 | `scalar` | `rv32im_zicsr_zifencei` |
 | `rvv`/`vme` | `rv32imf_zve32f_zicsr_zifencei_zbb_zfbfmin_zvfbfmin_zvfbfwma` |
 
-The ABI is `ilp32`. The DTTM stack size must be a multiple of 16 bytes.
+The ABI is `ilp32`. The DTCM stack size must be a multiple of 16 bytes.
 The linker generator requires ITCM to begin at address zero, retains and sorts
 constructor/destructor entries, and aligns the BSS end for the CRT's word-based
 clearing routine.
@@ -430,10 +429,10 @@ To load without starting:
 bazel run //:load -- "$firmware_elf"
 ```
 
-To start the loaded ELF:
+To load and start an ELF:
 
 ```sh
-bazel run //:run
+bazel run //:run -- "$firmware_elf"
 ```
 
 After `run`, check `status` for halted and fault state. The status interface

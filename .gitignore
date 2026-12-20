@@ -6,12 +6,7 @@ __pycache__/
 /.Xil/
 /build/
 /clockInfo.txt
-/cong/
-/generated/
 /incremental/
-/reports/
-/results/
-/xvlog.pb
 /bazel-*
 /MODULE.bazel.lock
 /.metals/
