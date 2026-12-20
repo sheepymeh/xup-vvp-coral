@@ -5,7 +5,7 @@ from typing import Final
 
 import yaml
 
-from tools.host import runfile
+from tools.host_env import runfile
 
 # Delay register is 8 bits, the rate limit never exceeds the 128-bit external bus
 MAX_DELAY: Final = 255

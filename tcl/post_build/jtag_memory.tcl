@@ -1,6 +1,5 @@
 # Bound JTAG AXI bursts. Vivado DATA lists highest-address words first
 source [file join [file dirname [info script]] jtag_axi.tcl]
-source $::xup_map_tcl
 
 proc axi_memory_chunks {address count base size} {
     axi_word_address $address
@@ -93,18 +92,4 @@ proc axi_memory_read_words {axi address count base size} {
         lappend words {*}[axi_decode_data [get_property DATA $transaction] $length]
     }
     return $words
-}
-
-proc axi_compare {address expected observed context} {
-    if {[llength $observed] != [llength $expected]} {
-        error "$context returned [llength $observed] words, expected [llength $expected]"
-    }
-
-    set index 0
-    foreach want $expected got $observed {
-        if {$want != $got} {
-            error "$context mismatch at [format 0x%08X [expr {$address + 4 * $index}]]: expected [format 0x%08X $want], got [format 0x%08X $got]"
-        }
-        incr index
-    }
 }

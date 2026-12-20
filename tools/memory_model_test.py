@@ -2,7 +2,7 @@
 
 import pytest
 
-from tools.host import runfile
+from tools.host_env import runfile
 from tools.memory_model import BUS_BITS, MAX_DELAY, MemoryModel, load_memory_model
 
 DDR4 = MemoryModel(55, 2400, 64, 0.85, 1, 1)

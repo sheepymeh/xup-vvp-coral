@@ -42,34 +42,29 @@ py_library(
 )
 
 py_library(
-    name = "host",
-    srcs = ["host.py"],
-    data = ["//:generated_memory_map"],
-    imports = [".."],
-    deps = [
-        ":memory_map",
-        "@rules_python//python/runfiles",
-    ],
-)
-
-py_library(
-    name = "jtag",
-    srcs = ["jtag.py"],
-    data = [
-        "//:jtag_scripts",
-        "//config:hardware.yaml",
-    ],
-    imports = [".."],
-    deps = [
-        ":elf_image",
-        ":host",
-    ],
-)
-
-py_library(
     name = "bus",
     srcs = ["bus.py"],
     imports = [".."],
+)
+
+py_library(
+    name = "host_env",
+    srcs = ["host_env.py"],
+    data = ["//config:hardware.yaml"],
+    imports = [".."],
+    deps = ["@coralnpu_pip_deps_pyyaml//:pkg"],
+)
+
+py_library(
+    name = "jtag_bus",
+    srcs = ["jtag_bus.py"],
+    data = ["//:jtag_scripts"],
+    imports = [".."],
+    deps = [
+        ":bus",
+        ":host_env",
+        ":memory_map",
+    ],
 )
 
 py_library(
@@ -86,7 +81,7 @@ py_library(
     imports = [".."],
     visibility = ["//visibility:public"],
     deps = [
-        ":host",
+        ":host_env",
         "@coralnpu_pip_deps_pyyaml//:pkg",
     ],
 )
@@ -109,34 +104,38 @@ py_library(
     deps = [
         ":bus",
         ":elf_image",
-        ":host",
+        ":host_env",
+        ":jtag_bus",
         ":memory_map",
         ":xdma_bus",
     ],
 )
 
 py_binary(
-    name = "xdma",
-    srcs = ["card_cli.py"],
-    main = "card_cli.py",
-    visibility = ["//visibility:public"],
-    deps = [
-        ":card_controller",
-        ":host",
+    name = "program",
+    srcs = ["jtag_program.py"],
+    data = [
+        "//:generated_memory_map",
+        "//:jtag_scripts",
     ],
+    main = "jtag_program.py",
+    visibility = ["//visibility:public"],
+    deps = [":host_env"],
 )
 
 [
     py_binary(
         name = command,
-        srcs = ["jtag.py"],
+        srcs = ["card_cli.py"],
         args = [command],
-        main = "jtag.py",
+        main = "card_cli.py",
         visibility = ["//visibility:public"],
-        deps = [":jtag"],
+        deps = [
+            ":card_controller",
+            ":host_env",
+        ],
     )
     for command in [
-        "program",
         "load",
         "run",
         "stop",

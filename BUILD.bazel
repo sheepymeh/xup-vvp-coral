@@ -7,11 +7,11 @@ exports_files(["rtl/beat_limiter.v"])
 filegroup(
     name = "jtag_scripts",
     srcs = [
-        "tcl/post_build/control_core.tcl",
         "tcl/post_build/jtag_axi.tcl",
+        "tcl/post_build/jtag_bus.tcl",
         "tcl/post_build/jtag_memory.tcl",
+        "tcl/post_build/jtag_program.tcl",
         "tcl/post_build/jtag_session.tcl",
-        "tcl/post_build/program_fpga.tcl",
     ],
 )
 
@@ -28,7 +28,6 @@ xup_fpga_targets(name = "fusesoc_sources")
         "run",
         "stop",
         "status",
-        "xdma",
         "save_checkpoint",
     ]
 ]

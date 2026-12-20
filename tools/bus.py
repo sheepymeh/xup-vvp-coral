@@ -1,4 +1,4 @@
-"""Host access to the card's AXI address space, implemented by tools/xdma_bus.py"""
+"""Host access to the card's AXI address space, implemented by tools/xdma_bus.py and tools/jtag_bus.py"""
 
 from abc import ABC, abstractmethod
 

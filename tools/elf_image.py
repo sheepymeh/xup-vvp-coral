@@ -1,7 +1,6 @@
 """Validate RV32 ELF images against XUP loadable memory"""
 
 import io
-from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from elftools.common.exceptions import ELFError
@@ -123,45 +122,3 @@ def load_size(segment: ElfSegment) -> int:
     if segment["region"] in {"itcm", "dtcm"}:
         return segment["file_size"]
     return segment["memory_size"]
-
-
-def write_load_plan(image: ElfImage, directory: str | Path) -> Path:
-    """Keep binary payload separate from the small Tcl segment manifest"""
-    directory = Path(directory)
-    segments: list[dict[str, int | str]] = []
-    with (directory / "segments.bin").open("wb") as payload:
-        for segment in image["segments"]:
-            memory_size = load_size(segment)
-            if not memory_size:
-                continue
-            segments.append(
-                {
-                    "address": segment["address"],
-                    "file_offset": payload.tell(),
-                    "file_size": segment["file_size"],
-                    "memory_size": memory_size,
-                    "region": segment["region"],
-                }
-            )
-            payload.write(segment["data"])
-    plan = directory / "plan.tcldata"
-    plan.write_text(
-        serialize_tcl_data({"entry_point": image["entry_point"], "segments": segments})
-    )
-    return plan
-
-
-def serialize_tcl_data(value: object) -> str:
-    """Serialize load-plan lists/dicts as inert Tcl data instead of Tcl commands"""
-    if isinstance(value, dict):
-        value = [item for pair in value.items() for item in pair]
-    if isinstance(value, (tuple, list)):
-        return " ".join("{" + serialize_tcl_data(item) + "}" for item in value)
-    value = str(value)
-    if not value or any(
-        character
-        not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
-        for character in value
-    ):
-        raise ValueError("load-plan atom must be an inert identifier or integer")
-    return value

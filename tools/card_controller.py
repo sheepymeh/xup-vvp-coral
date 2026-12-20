@@ -1,13 +1,16 @@
-"""Load, start, stop and inspect CoralNPU on the XUP-VVP card over XDMA"""
+"""Load, start, stop and inspect CoralNPU on the XUP-VVP card over XDMA or JTAG"""
 
 import time
+from collections.abc import Mapping
+from enum import StrEnum
 from os import PathLike
 from pathlib import Path
 from typing import Any
 
 from tools.bus import Bus
 from tools.elf_image import load_size, read_image
-from tools.host import runfile
+from tools.host_env import default_memory_map, hardware_config, log_path
+from tools.jtag_bus import JtagBus
 from tools.memory_map import MemoryMap, load_map
 from tools.xdma_bus import XdmaBus
 
@@ -22,6 +25,11 @@ FAULT = 2
 TCM_LATENCY_OFFSET = 0x0C
 EXTMEM_COUNTERS = 8
 POLL_S = 0.01
+
+
+class Transport(StrEnum):
+    XDMA = "xdma"
+    JTAG = "jtag"
 
 
 class CoreFault(RuntimeError):
@@ -173,8 +181,23 @@ class CardController:
 
 
 def open_card(
-    device: str = "/dev/xdma0", memory_map: Path | None = None
+    transport: Transport | None = None,
+    device: str = "/dev/xdma0",
+    hardware: Mapping[str, str] | None = None,
+    memory_map: Path | None = None,
+    log: Path | None = None,
 ) -> CardController:
-    """Card over XDMA. Defaults to this build's memory map (memory_map.yaml next to memory_map.tcl)"""
-    memory_map = memory_map or runfile("generated/memory_map.yaml")
-    return CardController(XdmaBus(device), load_map(memory_map))
+    """Defaults to this build's memory map and config/hardware.yaml, log is the JTAG session log"""
+    memory_map = memory_map or default_memory_map()
+    core_map = load_map(memory_map)
+    if transport is None:
+        xdma = Path(f"{device}_h2c_0").exists()
+        transport = Transport.XDMA if xdma else Transport.JTAG
+    match transport:
+        case Transport.XDMA:
+            bus: Bus = XdmaBus(device)
+        case Transport.JTAG:
+            bus = JtagBus(
+                hardware or hardware_config(), memory_map, log or log_path("jtag")
+            )
+    return CardController(bus, core_map)

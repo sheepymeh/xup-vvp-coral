@@ -290,13 +290,11 @@ dma_to_device -d /dev/xdma0_h2c_0 -f input.bin -a 0x80000000 -s 1024
 dma_from_device -d /dev/xdma0_c2h_0 -f output.bin -a 0x80000000 -s 1024
 ```
 
-`//:xdma` mirrors the JTAG `load`, `run`, `stop`, and `status` commands over
-XDMA, waiting for readiness `3` before loading. `--device` selects the XDMA
-device prefix, defaulting to `/dev/xdma0`.
+The `load`, `run`, `stop`, and `status` commands use XDMA when the image exposes it.
+`--device` selects the XDMA device prefix, defaulting to `/dev/xdma0`.
 
 ```sh
-bazel run //:xdma -- run "$firmware_elf"
-bazel run //:xdma -- --device /dev/xdma1 status
+bazel run //:status -- --device /dev/xdma1
 ```
 
 PCIe builds replicate the PHY's final reset distribution register before routing to improve WNS.
@@ -367,9 +365,8 @@ links the upstream CoralNPU CRT and generates a linker script from the memory ma
 The linker reserves a stack in DTCM (default 2 KiB) and maps external
 data sections into the configured external window.
 
-The loader stores file-backed segments in a binary payload and clears external
-BSS in bounded chunks, verifying each transfer by readback. CRT clears TCM BSS at
-startup, heap and stack are not cleared.
+The loader writes file-backed segments and clears external BSS, verifying each
+transfer by readback. CRT clears TCM BSS at startup, heap and stack are not cleared.
 
 Add the application source and target to `firmware/`. For example:
 
@@ -423,8 +420,9 @@ bazel run //:run -- "$firmware_elf"
 bazel run //:status
 ```
 
-The JTAG loader accepts little-endian RV32 RISC-V ELF files.
-The loader holds the core in reset while loading.
+The loader accepts little-endian RV32 RISC-V ELF files and holds the core in reset while
+loading. Commands use XDMA when the image exposes it and a JTAG session otherwise,
+`--transport` selects one.
 
 To load without starting:
 
