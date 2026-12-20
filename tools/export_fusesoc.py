@@ -135,7 +135,7 @@ def export(arguments: argparse.Namespace) -> None:
 
     production_core = {
         "name": "bittware:xup_vvp:production_axi:0.1",
-        "description": f"Upstream production {core_module} with board AXI port binding",
+        "description": f"Production {core_module} with board AXI port binding",
         "filesets": {"rtl": {"files": files}},
         "parameters": {
             name: {"datatype": "bool", "paramtype": "vlogdefine", "default": True}

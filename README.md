@@ -51,7 +51,8 @@ and memory-region ends.
 
 - Bazelisk or Bazel 9.1.0
 - CoralNPU source checkout at `../coralnpu` (tested against `15573b6929f587fa3ef51b4e4cc2017c850f7e3b`)
-- `--//:highmem` needs a CoralNPU checkout with the bench core `RvvCoreMiniHighmemAxi`
+- `--//:hpm` and `--//:tcm_latency` need a CoralNPU checkout with programmable HPM counters, HPM
+  events and runtime TCM latency
 - Vivado 2025.2
 - JTAG via Vivado hardware server
 - [XDMA reference driver](https://github.com/Xilinx/dma_ip_drivers)
@@ -88,13 +89,26 @@ Available build settings are
 | `--//:profile` | `debug`, `release` | `release` |
 | `--//:incremental` | `true`, `false` | `true` |
 | `--//:highmem` | `true`, `false` | `false` |
+| `--//:dma` | `true`, `false` | `false` |
+| `--//:hpm` | `true`, `false` | `false` |
+| `--//:tcm_latency` | `true`, `false` | `false` |
 
 Presets in [`.bazelrc`](.bazelrc) include `scalar`, `rvv`, `vme`, `jtag`, `debug`,
-`release`, `uram`, `dram`, and `highmem`.
+`release`, `uram`, `dram`, `highmem`, `dma`, `hpm`, and `tcm_latency`.
 
-`--config=highmem` builds `RvvCoreMiniHighmemAxi` (1 MiB ITCM and DTCM, 13 programmable HPM
-counters with memory events, runtime TCM latency, DmaCore at CSR base + `0x2000`). Its external
-memory is URAM with
+The vector cores take highmem and optional features independently:
+
+| Preset | Core change |
+| --- | --- |
+| `highmem` | 1 MiB ITCM and DTCM |
+| `dma` | DmaCore at CSR base + `0x2000` |
+| `hpm` | 29 programmable HPM counters with HPM events |
+| `tcm_latency` | Runtime TCM latency, up to 15 extra cycles |
+
+Without them the build uses upstream's production core. Otherwise
+[`integration/cores.bzl`](integration/cores.bzl) builds a core named after its features, such as
+`VmeCoreMiniDmaHpmTcmLatHighmemAxi`, with its own incremental checkpoint. Highmem external memory is
+URAM with
 [`config/memory_maps/highmem.yaml`](config/memory_maps/highmem.yaml) or the DIMM with
 [`config/memory_maps/highmem_dram.yaml`](config/memory_maps/highmem_dram.yaml), BRAM is too small:
 
@@ -133,8 +147,9 @@ Save a new checkpoint with `bazel run //:save_checkpoint`.
 | --- | --- | --- | --- |
 | `scalar` | `CoreMiniAxi` | 60 MHz | 0 |
 | `rvv` | `RvvCoreMiniAxi` | 40 MHz | 1 |
-| `rvv` with `--//:highmem` | `RvvCoreMiniHighmemAxi` | 40 MHz | 1 |
 | `vme` | `VmeCoreMiniAxi` | 30 MHz | 2 |
+
+Highmem and feature variants keep their core's fabric clock and feature bit.
 
 RVV and VME use VLEN 128
 

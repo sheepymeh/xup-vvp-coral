@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo", "bool_flag", "string_flag")
 load("@nonhermetic//:env.bzl", "BIN_PATHS", "ENV")
+load(":cores.bzl", "CORE_FEATURES", "core_variants")
 
 _SYSTEM = "bittware_xup_vvp_coral_0.1"
 
@@ -212,11 +213,8 @@ def _export_impl(ctx):
     args.add("--pcie", ctx.attr.pcie[BuildSettingInfo].value)
     args.add("--profile", ctx.attr.profile[BuildSettingInfo].value)
     args.add("--ext-mem", ctx.attr.ext_mem[BuildSettingInfo].value)
-    if ctx.attr.highmem[BuildSettingInfo].value:
-        if ctx.attr.core[BuildSettingInfo].value != "rvv":
-            fail("--//:highmem needs --//:core=rvv")
-        if ctx.attr.ext_mem[BuildSettingInfo].value == "bram":
-            fail("--//:highmem needs --//:ext_mem=uram or dram, its external memory exceeds BRAM")
+    if ctx.attr.highmem[BuildSettingInfo].value and ctx.attr.ext_mem[BuildSettingInfo].value == "bram":
+        fail("--//:highmem needs --//:ext_mem=uram or dram, its external memory exceeds BRAM")
     args.add("--package", ctx.label.package)
     args.add("--template", ctx.file.template.path)
     args.add("--board", ctx.file.board.path)
@@ -290,18 +288,20 @@ def xup_fpga_targets(name):
     bool_flag(name = "highmem", build_setting_default = False)
     for ext_mem in ["uram", "dram"]:
         native.config_setting(name = "highmem_" + ext_mem, flag_values = {":highmem": "true", ":ext_mem": ext_mem})
-    for kind in ["scalar", "rvv", "vme"]:
-        native.config_setting(name = "core_" + kind, flag_values = {":core": kind})
-    native.config_setting(name = "core_rvv_highmem", flag_values = {":core": "rvv", ":highmem": "true"})
 
-    # coralnpu prod targets and incremental references are named after the core module
-    modules = {
-        ":core_scalar": "CoreMiniAxi",
-        ":core_rvv": "RvvCoreMiniAxi",
-        ":core_rvv_highmem": "RvvCoreMiniHighmemAxi",
-        ":core_vme": "VmeCoreMiniAxi",
-    }
-    for module in modules.values():
+    for feature in CORE_FEATURES:
+        bool_flag(name = feature, build_setting_default = False)
+
+    # Targets, settings and references are named after the core module, each setting pins every
+    # core flag so exactly one matches
+    cores = {}
+    for variant in core_variants():
+        module = variant.module
+        cores[module] = variant.label
+        flag_values = {":core": variant.core, ":highmem": str(variant.highmem).lower()}
+        for feature in CORE_FEATURES:
+            flag_values[":" + feature] = str(feature in variant.features).lower()
+        native.config_setting(name = "core_" + module, flag_values = flag_values)
         native.filegroup(
             name = module + "_reference",
             srcs = native.glob([
@@ -313,10 +313,13 @@ def xup_fpga_targets(name):
 
     native.filegroup(
         name = "production_axi",
-        srcs = select({
-            setting: ["@coralnpu_hw//hdl/chisel/src/coralnpu/prod:" + module + suffix for suffix in [".sv", ".zip"]]
-            for setting, module in modules.items()
-        }),
+        srcs = select(
+            {
+                ":core_" + module: [core + suffix for suffix in [".sv", ".zip"]]
+                for module, core in cores.items()
+            },
+            no_match_error = "--//:highmem and the optional core features need --//:core=rvv or vme",
+        ),
     )
 
     # Exclude hardware-control scripts from the synthesis source bundle
@@ -382,7 +385,7 @@ def xup_fpga_targets(name):
         name = "project_bitstream",
         synthesis = ":project_synth",
         incremental = ":incremental",
-        reference = select({setting: ":" + module + "_reference" for setting, module in modules.items()}),
+        reference = select({":core_" + module: ":" + module + "_reference" for module in cores}),
         scripts = [
             "tcl/implementation/macros.tcl",
             "tcl/implementation/run_implementation.tcl",

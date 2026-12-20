@@ -1,5 +1,6 @@
-load("@coralnpu_hw//rules:chisel.bzl", "chisel_cc_library", "chisel_library")
+load("@coralnpu_hw//rules:chisel.bzl", "chisel_cc_library", "chisel_library", "chisel_verilog")
 load("@coralnpu_hw//rules:coco_tb.bzl", "verilator_cocotb_model")
+load("//integration:cores.bzl", "core_variants")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -22,3 +23,18 @@ verilator_cocotb_model(
     hdl_toplevel = "DmaAxi",
     verilog_source = ":DmaAxi.sv",
 )
+
+# Cores with highmem or optional features, upstream builds the stock ones
+[
+    chisel_verilog(
+        name = variant.module,
+        chisel_lib = "@coralnpu_hw//hdl/chisel/src/coralnpu",
+        emit_class = "coralnpu.EmitCore",
+        extra_outs = [variant.module + ".zip"],
+        gen_flags = variant.gen_flags,
+        module_name = variant.module,
+        tags = ["manual"],
+    )
+    for variant in core_variants()
+    if variant.gen_flags
+]

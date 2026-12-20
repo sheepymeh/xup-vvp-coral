@@ -29,3 +29,6 @@ build:release --//:profile=release
 build:uram --//:ext_mem=uram
 build:dram --//:ext_mem=dram
 build:highmem --//:highmem
+build:dma --//:dma
+build:hpm --//:hpm
+build:tcm_latency --//:tcm_latency
