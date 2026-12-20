@@ -7,7 +7,7 @@ from typing import NotRequired, TypedDict
 from elftools.common.exceptions import ELFError
 from elftools.elf.elffile import ELFFile
 
-from tools.generate_memory_map import MemoryMap, MemoryRegion
+from tools.memory_map import MemoryMap, MemoryRegion
 
 
 class ElfSegment(TypedDict):

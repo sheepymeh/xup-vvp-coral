@@ -10,24 +10,24 @@ py_binary(
     visibility = ["//:__subpackages__"],
 )
 
+py_library(
+    name = "memory_map",
+    srcs = ["memory_map.py"],
+    imports = [".."],
+    deps = ["@coralnpu_pip_deps_pyyaml//:pkg"],
+)
+
 py_binary(
     name = "generate_memory_map",
     srcs = ["generate_memory_map.py"],
     visibility = ["//:__subpackages__"],
-    deps = ["@coralnpu_pip_deps_pyyaml//:pkg"],
+    deps = [":memory_map"],
 )
 
 py_binary(
     name = "export_fusesoc",
     srcs = ["export_fusesoc.py"],
     visibility = ["//:__subpackages__"],
-    deps = ["@coralnpu_pip_deps_pyyaml//:pkg"],
-)
-
-py_library(
-    name = "memory_map",
-    srcs = ["generate_memory_map.py"],
-    imports = [".."],
     deps = ["@coralnpu_pip_deps_pyyaml//:pkg"],
 )
 

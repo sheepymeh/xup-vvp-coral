@@ -5,7 +5,7 @@ import os
 import time
 
 from tools.elf_image import ElfImage, load_size, read_image
-from tools.generate_memory_map import MemoryMap
+from tools.memory_map import MemoryMap
 from tools.host import (
     add_core_commands,
     memory_map,

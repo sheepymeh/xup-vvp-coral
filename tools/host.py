@@ -6,7 +6,7 @@ from pathlib import Path
 
 from python.runfiles import runfiles
 
-from tools.generate_memory_map import MemoryMap, load_map
+from tools.memory_map import MemoryMap, load_map
 
 
 def runfile(name: str) -> Path:
